@@ -11,3 +11,5 @@ Layout, the ban on patching, and the shared log fixture are in the root tests ru
 `throwaway_stores` lives in `tests/conftest.py` and is not autouse. Unit tests never request it, so `pytest tests/unit` starts no containers. Integration talks to Redis and PostgreSQL through that fixture. End-to-end is HTTP through the real app against the same stores. A later test reuses the fixture instead of starting another container.
 
 `tests/unit/conftest.py` owns one `redis_client` (`AsyncMock(spec=RedisClient)`) and one `postgres_client`. Every unit service and route test in the app requests those. Do not construct a second `AsyncMock(spec=...)` for the same client. The postgres fixture is a `MagicMock`: `create_session` is synchronous, `session.add` is a `MagicMock`, and `ping` is an `AsyncMock`. `AsyncMock(spec=PostgresClient)` makes `create_session()` awaitable and breaks `async with`.
+
+The shutdown test reuses those fixtures and calls `_teardown_by_reverse_topological_order` directly. Postgres `stop` is not awaitable on the `MagicMock`, so that test assigns an `AsyncMock` to `stop`. It does not build a second specced client.

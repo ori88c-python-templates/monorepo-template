@@ -10,7 +10,8 @@ under test, then one file per feature.
 ```
 config/          app_config, github_report_config (output directory only)
 services/        report/csv_report_writer
-lifecycle/       lifecycle_manager
+lifecycle/       lifecycle_manager (task runner, teardown, stop failure, CSV file,
+                 asyncio handler, SIGTERM)
 task_runner/     task_runner
 distribution/    installed_app_version
 ```

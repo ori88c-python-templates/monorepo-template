@@ -13,7 +13,8 @@ class AppClients:
 
     Declare fields in topological order: a client must appear after everything
     it depends on, because that same order drives startup, and its reverse
-    drives shutdown.
+    drives shutdown. Each client is closed through ``_close_resource`` in reverse
+    field order. Do not nest ``try`` / ``finally`` around those calls.
 
     Every client's ``stop()`` must be safe to call when ``start()`` never ran or
     failed partway: a failed startup still tears down every client, so the ones

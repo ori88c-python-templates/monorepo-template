@@ -2,7 +2,7 @@
 
 import asyncio
 import sys
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import BinaryIO, Final
 
@@ -242,24 +242,43 @@ class LifecycleManager:
         """Release every resource, in the exact reverse of the startup order.
 
         Reverse order is what makes shutdown graceful: a resource is only closed once
-        everything that might still call it is already gone.
+        everything that might still call it is already gone. ``stop`` is safe when
+        ``start`` never ran.
 
-        The log manager is flushed last for the same reason. It is what everything else
-        logs through, so draining it earlier would discard the records written while the
-        remaining resources shut down.
+        Each close is independent. ``_close_resource`` logs a failure and returns, so
+        one resource that does not close does not skip the rest and does not add
+        another ``finally`` level. The log manager is flushed last, outside that
+        helper. It is what everything else logs through, so draining it earlier would
+        discard the failure record. A failed flush still propagates: there is no
+        later logger to report it.
 
         Args:
             app_state: The state being torn down.
         """
         self._logger.info("lifecycle.resources.tearing_down")
 
+        await self._close_resource("postgres", app_state.clients.postgres.stop)
+        await self._close_resource("redis", app_state.clients.redis.stop)
+        app_state.log_manager.flush()
+
+    async def _close_resource(
+        self,
+        resource: str,
+        close: Callable[[], Awaitable[None]],
+    ) -> None:
+        """Close one resource and keep shutting down if it fails.
+
+        ``Exception`` is caught. ``CancelledError`` and ``KeyboardInterrupt`` are
+        ``BaseException`` and still propagate.
+
+        Args:
+            resource: Short name stamped on the failure log, such as ``"postgres"``.
+            close: The resource's ``stop`` coroutine function, already bound.
+        """
         try:
-            await app_state.clients.postgres.stop()
-        finally:
-            try:
-                await app_state.clients.redis.stop()
-            finally:
-                app_state.log_manager.flush()
+            await close()
+        except Exception:
+            self._logger.exception("lifecycle.resource.stop_failed", resource=resource)
 
     def _add_middlewares_in_order(self, app: FastAPI) -> None:
         """Register middleware, outermost last.

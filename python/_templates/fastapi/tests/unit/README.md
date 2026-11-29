@@ -14,6 +14,7 @@ Dependencies are passed in. The log manager comes from `shared_log_manager.testi
 Layout mirrors the app package: one directory per area, then one directory per component, then one file per feature.
 
 ```
+lifecycle/       lifecycle_manager shutdown
 routes/          feature_flag_router, k8s_probe_router, route_child_logger, get_user_details
 prometheus/      metrics route is omitted from OpenAPI and still served
 services/        feature_flag_service

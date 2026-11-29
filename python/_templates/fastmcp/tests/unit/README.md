@@ -14,6 +14,7 @@ Dependencies are passed in. The log manager comes from `shared_log_manager.testi
 Layout mirrors the app package: one directory per area, then one directory per component, then one file per feature.
 
 ```
+lifecycle/          lifecycle_manager shutdown
 http_routes/        register_k8s_probes, get_http_route_logger
 mcp_primitives/     get_user_details
 registrator_funcs/  registration calls stay in register_*.py
