@@ -25,7 +25,7 @@ class GithubClientConfig(BaseModel):
             100, the Search API's page size, so the report is exactly one request.
         TOKEN: Optional personal access token. Unauthenticated search allows 10
             requests a minute, authenticated 30. Never logged.
-        REQUEST_TIMEOUT_SECONDS: httpx timeout for every GitHub request. ``githubkit``
+        REQUEST_TIMEOUT_SECONDS: httpx2 timeout for every GitHub request. ``githubkit``
             defaults to no timeout at all, which would let a stalled connection hang the
             run forever.
     """

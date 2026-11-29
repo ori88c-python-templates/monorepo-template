@@ -40,7 +40,7 @@ class GithubClient:
             app_name: App directory name. Sent as the GitHub user agent. Must pass
                 :func:`shared_config.validate_app_name`.
             github: Pre-built SDK instance. Production leaves this unset; tests pass one
-                on an ``httpx.MockTransport`` so nothing binds a real socket.
+                on an ``httpx2.MockTransport`` so nothing binds a real socket.
 
         Raises:
             ValueError: If ``app_name`` is not a lowercase identifier.
