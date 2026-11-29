@@ -1,6 +1,6 @@
 [project]
 name = "monorepo-template"
-version = "1.0.0"
+version = "1.1.0"
 description = "Production-grade Python monorepo template built around dependency injection and zero global state. FastAPI, FastMCP, and task-runner blueprints share one workspace; structured logging, Prometheus, Kubernetes probes, and Alembic are written once."
 requires-python = ">=3.14,<3.15"
 dependencies = [

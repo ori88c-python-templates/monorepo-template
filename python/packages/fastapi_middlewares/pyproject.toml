@@ -1,6 +1,6 @@
 [project]
 name = "fastapi-middlewares"
-version = "1.0.0"
+version = "1.0.1"
 description = "FastAPI-only HTTP middleware. FastMCP apps do not depend on this package."
 readme = "README.md"
 requires-python = ">=3.14,<3.15"

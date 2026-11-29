@@ -1,6 +1,6 @@
 [project]
 name = "shared-log-manager"
-version = "1.0.0"
+version = "1.0.1"
 description = "Injectable structured logging. Does not depend on FastAPI or FastMCP."
 readme = "README.md"
 requires-python = ">=3.14,<3.15"

@@ -1,6 +1,6 @@
 [project]
 name = "shared-distribution"
-version = "1.0.0"
+version = "1.0.1"
 description = "Installed distribution version for an application import."
 readme = "README.md"
 requires-python = ">=3.14,<3.15"

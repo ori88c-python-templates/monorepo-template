@@ -1,6 +1,6 @@
 [project]
 name = "shared-prometheus"
-version = "1.0.0"
+version = "1.1.0"
 description = "Prometheus scrape setup for Starlette apps, including FastAPI and FastMCP."
 readme = "README.md"
 requires-python = ">=3.14,<3.15"

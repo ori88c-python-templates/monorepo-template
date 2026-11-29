@@ -1,6 +1,6 @@
 [project]
 name = "github-client"
-version = "1.0.0"
+version = "1.0.1"
 description = "GitHub client and adapter. Not for every app: the githubkit dependency stays here."
 readme = "README.md"
 requires-python = ">=3.14,<3.15"

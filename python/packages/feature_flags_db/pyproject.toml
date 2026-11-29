@@ -1,6 +1,6 @@
 [project]
 name = "feature-flags-db"
-version = "1.0.0"
+version = "1.0.1"
 description = "Schema and Alembic history for the feature_flags database. No service."
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
