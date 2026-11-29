@@ -1,0 +1,12 @@
+---
+description: A version or dependency bump under python/ is unfinished until uv.lock matches every workspace member
+alwaysApply: true
+---
+
+# Lockfile
+
+A change to `[project].version`, or to any dependency specifier under `python/`, is unfinished until `uv lock` is run from `python/` and `python/uv.lock` is part of the same change. A version-field change requires that refresh even when no dependency specifier changed.
+
+Before finishing, compare every workspace member's version in its `pyproject.toml` with the `version` recorded for that member in `uv.lock`. `uv audit --locked` reports only the first mismatch.
+
+Blueprints under `python/_templates/` are not workspace members. Their version fields are not in the lock. A template version bump is not a lock update.
