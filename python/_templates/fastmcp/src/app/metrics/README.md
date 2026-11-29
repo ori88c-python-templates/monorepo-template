@@ -14,16 +14,20 @@ collectors injected into services.
 
 ## Table of Contents
 
-- [Two kinds of custom metric](#two-kinds-of-custom-metric)
+- [Three kinds of custom metric](#three-kinds-of-custom-metric)
 - [Dependency injection](#dependency-injection)
 
-## Two kinds of custom metric
+## Three kinds of custom metric
 
 - **HTTP-aware** (request headers, status, path): defined in `shared_prometheus`
   and registered in `lifecycle/`. The dummy series
   `http_requests_with_inbound_request_id_total` is the example.
 - **Business** (a use case happened): defined here and injected into the service.
   Add the collector class in the same change as the service that increments it.
+- **Runtime probe** (the process, not a request and not a use case): defined in
+  `shared_prometheus`, not here. `EventLoopLagMonitor` samples
+  `asyncio_event_loop_lag_seconds`. The composition root constructs it and starts
+  and stops the probe with the running loop. A service does not increment it.
 
 Default request latency and count come from
 `prometheus_fastapi_instrumentator` and are wired in `LifecycleManager`, not here.
@@ -35,3 +39,9 @@ endpoint scrapes, and passed into the component that increments it. Components d
 not call `Counter(...)` themselves: that would register a process-wide global.
 The composition root always passes `PrometheusManager.registry`; there is no
 default to the process-wide `REGISTRY`.
+
+`EventLoopLagMonitor` takes that same registry. Registering the histogram does
+not need a loop. `LifecycleManager` calls `start()` first in
+`_init_by_topological_order` and `stop()` last in
+`_teardown_by_reverse_topological_order`, before the log flush, including when
+Redis startup fails or Redis `stop()` raises.

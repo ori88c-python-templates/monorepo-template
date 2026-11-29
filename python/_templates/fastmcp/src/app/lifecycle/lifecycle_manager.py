@@ -7,6 +7,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import BinaryIO, Final
 
 from fastmcp import FastMCP
+from prometheus_client import CollectorRegistry
 from starlette.applications import Starlette
 
 from app.config import APP_NAME, MCP_SERVER_INSTRUCTIONS, MCP_SERVER_NAME, AppConfig
@@ -33,7 +34,11 @@ from shared_middlewares import (
     CorrelationIdMiddleware,
     make_unhandled_http_exception_handler,
 )
-from shared_prometheus import PrometheusManager, make_inbound_request_id_instrumentation
+from shared_prometheus import (
+    EventLoopLagMonitor,
+    PrometheusManager,
+    make_inbound_request_id_instrumentation,
+)
 from shared_redis import RedisClient
 
 _LIFECYCLE_LOGGER_NAME: Final = "LifecycleManager"
@@ -59,18 +64,31 @@ class LifecycleManager:
     is noise. Built once, in ``main``.
     """
 
-    def __init__(self, app_config: AppConfig, *, stream: BinaryIO | None = None) -> None:
+    def __init__(
+        self,
+        app_config: AppConfig,
+        *,
+        logger_stream: BinaryIO | None = None,
+        prometheus_collector_registry: CollectorRegistry | None = None,
+    ) -> None:
         """Prepare the manager and the logging every later step reports through.
 
         The ``LogManager`` is built here rather than during ``create_app`` because it is
         the one dependency the manager itself needs: it has to be able to log the
-        construction of everything else, including the failures.
+        construction of everything else, including the failures. The event-loop lag
+        histogram is registered here too. It does not need a running loop; the probe
+        task starts in ``_init_by_topological_order``.
 
         Args:
             app_config: Fully validated configuration, built by the caller so that a bad
                 environment fails before anything is constructed.
-            stream: Binary stream for ``LogManager``. Defaults to stdout. Tests pass a
-                buffer so they can read a failed close. Production omits it.
+            logger_stream: Binary stream for the manager's log records. Production
+                omits it and records go to stdout. Tests pass a buffer so a failed
+                close can be read back.
+            prometheus_collector_registry: Collector for HTTP metrics and the lag
+                histogram. Production omits it and uses the process-wide registry.
+                Tests pass a private collector so they do not publish on that
+                registry.
         """
         self._app_config: Final = app_config
         self._app_version: Final = installed_app_version(APP_NAME)
@@ -79,12 +97,15 @@ class LifecycleManager:
             env=app_config.ENV,
             app_version=self._app_version,
             app_name=APP_NAME,
-            stream=stream,
+            stream=logger_stream,
         )
         self._logger: Final = self._log_manager.get_child_logger(_LIFECYCLE_LOGGER_NAME)
-        self._prometheus: Final = PrometheusManager()
+        self._prometheus: Final = PrometheusManager(registry=prometheus_collector_registry)
         self._prometheus.add_http_instrumentation(
             make_inbound_request_id_instrumentation(self._prometheus.registry),
+        )
+        self._event_loop_lag: Final = EventLoopLagMonitor(
+            registry=self._prometheus.registry,
         )
 
     def create_app(self) -> Starlette:
@@ -273,22 +294,26 @@ class LifecycleManager:
 
         Connection pools cannot be opened in ``_build_app_state`` because there is no
         running event loop yet, so construction and connection are deliberately separate
-        steps. Redis is the only client, and it is started to match the field
-        order on ``AppClients``.
+        steps. The event-loop lag probe starts first. It depends on nothing, and
+        Redis does not depend on it; first means a blocking connect is visible in
+        the histogram. Redis is the only client, and it is started next to match
+        the field order on ``AppClients``.
 
         Args:
             app_state: The state whose clients are being started.
         """
         self._logger.info("lifecycle.resources.initializing")
 
+        self._event_loop_lag.start()
         await app_state.clients.redis.start()
 
     async def _teardown_by_reverse_topological_order(self, app_state: AppState) -> None:
         """Release every resource, in the exact reverse of the startup order.
 
         Reverse order is what makes shutdown graceful: a resource is only closed once
-        everything that might still call it is already gone. ``stop`` is safe when
-        ``start`` never ran.
+        everything that might still call it is already gone. The lag probe stops after
+        Redis, so a blocking disconnect is still sampled, and before the log flush.
+        ``stop`` is safe when ``start`` never ran.
 
         Each close is independent. ``_close_resource`` logs a failure and returns, so
         one resource that does not close does not skip the rest and does not add
@@ -303,6 +328,7 @@ class LifecycleManager:
         self._logger.info("lifecycle.resources.tearing_down")
 
         await self._close_resource("redis", app_state.clients.redis.stop)
+        await self._close_resource("event_loop_lag", self._event_loop_lag.stop)
         app_state.log_manager.flush()
 
     async def _close_resource(

@@ -15,6 +15,10 @@ The composition root constructs each collector class once on
 `Counter(...)` itself and never defaults to the process-wide `REGISTRY`. Tests
 pass a private `CollectorRegistry`.
 
+`EventLoopLagMonitor` is not a service counter and does not read the request.
+It lives in `shared_prometheus`. The composition root constructs it on
+`PrometheusManager.registry` and starts and stops it with the running loop.
+
 ```python
 # BAD - the service owns a process-wide series
 class OrdersService:

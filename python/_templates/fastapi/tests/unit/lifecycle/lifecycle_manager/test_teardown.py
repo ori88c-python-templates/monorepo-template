@@ -1,9 +1,11 @@
 """A failed close is logged and does not skip the remaining resources."""
 
+import asyncio
 from io import BytesIO
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
+from prometheus_client import CollectorRegistry
 from pydantic import SecretStr
 
 from app.config import AppConfig
@@ -23,6 +25,7 @@ from shared_redis import RedisClient
 from tests.unit.app_state_factory import AppStateFactory
 
 _STOP_FAILED = "lifecycle.resource.stop_failed"
+_TASK_NAME = "event-loop-lag"
 
 
 def _dev_config() -> AppConfig:
@@ -53,7 +56,7 @@ async def test_failed_postgres_stop_is_logged_and_shutdown_continues(
     redis_client: AsyncMock,
     postgres_client: MagicMock,
 ) -> None:
-    """Postgres ``stop`` raising still closes Redis.
+    """Postgres ``stop`` raising still closes Redis and the lag probe.
 
     The failure is a ``lifecycle.resource.stop_failed`` record on the manager's
     stream, and teardown itself does not raise.
@@ -69,11 +72,18 @@ async def test_failed_postgres_stop_is_logged_and_shutdown_continues(
         redis=cast(RedisClient, redis_client),
         postgres=cast(PostgresClient, postgres_client),
     )
-    lifecycle = LifecycleManager(_dev_config(), stream=sink)
+    lifecycle = LifecycleManager(
+        _dev_config(),
+        logger_stream=sink,
+        prometheus_collector_registry=CollectorRegistry(),
+    )
+    lifecycle._event_loop_lag.start()  # pyright: ignore[reportPrivateUsage]
 
     await lifecycle._teardown_by_reverse_topological_order(state)  # pyright: ignore[reportPrivateUsage]
 
     assert redis_client.stop.await_count == 1
+    running = {task.get_name() for task in asyncio.all_tasks()}
+    assert _TASK_NAME not in running
     failed = [record for record in read_records(sink) if record["msg"] == _STOP_FAILED]
     assert len(failed) == 1
     assert failed[0]["resource"] == "postgres"

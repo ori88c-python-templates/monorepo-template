@@ -12,4 +12,4 @@ Layout, the ban on patching, and the shared log fixture are in the root tests ru
 
 Pytest 9 rejects `pytest_plugins` in a nested conftest, so the container fixture stays in the root conftest. A later service or registrator reuses it instead of starting another container. `tests/unit/conftest.py` owns one `redis_client` (`AsyncMock(spec=RedisClient)`) for every unit service and route test. Do not construct a second one.
 
-The shutdown test reuses `redis_client` and calls `_teardown_by_reverse_topological_order` directly. It passes `stream` into `LifecycleManager` so a failed close is readable. It does not build a second specced client.
+The shutdown test reuses `redis_client` and calls `_teardown_by_reverse_topological_order` directly. It passes `logger_stream` and a private `prometheus_collector_registry` into `LifecycleManager` so a failed close is readable and the process-wide registry stays empty. It does not build a second specced client.

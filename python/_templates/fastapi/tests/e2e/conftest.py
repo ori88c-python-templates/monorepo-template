@@ -98,7 +98,7 @@ def app(throwaway_stores: ThrowawayStores, e2e_log_stream: BytesIO) -> FastAPI:
         feature_flag=FeatureFlagConfig(),
         prometheus=PrometheusConfig(),
     )
-    return LifecycleManager(config, stream=e2e_log_stream).create_app()
+    return LifecycleManager(config, logger_stream=e2e_log_stream).create_app()
 
 
 @pytest_asyncio.fixture(scope="session", loop_scope="session")

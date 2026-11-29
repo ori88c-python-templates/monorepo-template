@@ -44,7 +44,7 @@ Three blueprints ship, descended from the [FastAPI](https://github.com/ori88c-py
 - **Blueprints tested in CI** 🧱: On every change to a blueprint, a shared package, or the scaffold scripts, the Blueprints workflow scaffolds a fresh app from each category and runs ruff (check and format), pyright, lint-imports, and the app's pytest suites against it.
 - **One `.env`, one lock, one venv, one Compose stack** 🔗: A single uv workspace under `python/`, one `.env` at the repository root with per-app prefixes, and one `compose.yaml` that starts Redis and Postgres. HTTP apps and migrate services are added after `add_app.py`.
 - **AI rules and skills that keep the conventions** 🤖: Root rules cover every Python file; blueprint rules cover what one category does differently. Skills document the scaffold scripts, Alembic, client packages, and adding a new template category, so AI-assisted edits copy this architecture instead of inventing one.
-- **Production-shaped ops** 🚢: Non-root multi-stage images built from one context, Kubernetes probes and a Prometheus scrape on HTTP apps, Alembic out of band, and a task-runner shape for jobs.
+- **Production-shaped ops** 🚢: Non-root multi-stage images built from one context, Kubernetes probes and a Prometheus scrape on HTTP apps (including `asyncio_event_loop_lag_seconds`, so a blocked loop is a different signal from slow HTTP), Alembic out of band, and a task-runner shape for jobs.
 - **Supply-chain hygiene** 🔒: SHA-pinned Actions, weekly Dependabot for the `uv` lockfile and GitHub Actions, and a `uv audit` workflow on push, pull request, and a weekly schedule.
 
 ## Why this template
@@ -166,7 +166,7 @@ Import Linter only sees **directory-sized** layers. Two modules in the same pack
 | `packages/fastapi_middlewares` | `fastapi_middlewares` | FastAPI-only middleware such as secure headers. |
 | `packages/redis` | `shared_redis` | `RedisClient`. Key helpers prefix every key with the app name. |
 | `packages/postgres` | `shared_postgres` | `PostgresClient`. The connection only; no ORM models. |
-| `packages/prometheus` | `shared_prometheus` | `PrometheusManager`. It mounts `/metrics` and excludes the probe and scrape paths from default HTTP series. |
+| `packages/prometheus` | `shared_prometheus` | `PrometheusManager` and `EventLoopLagMonitor`. It mounts `/metrics`, excludes the probe and scrape paths from default HTTP series, and samples `asyncio_event_loop_lag_seconds`. |
 | `packages/distribution` | `shared_distribution` | `installed_app_version` for the `app.version` log field. |
 | `packages/feature_flags_db` | `feature_flags_db` | The `feature_flags` table and its Alembic history. |
 | `packages/github_client` | `github_client` | `GithubClient` and `GithubAdapter` for the task-runner blueprint. Settings are `GithubClientConfig` in `shared_config`. |

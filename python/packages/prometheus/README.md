@@ -12,6 +12,7 @@ Scrape setup for any Starlette app, including FastAPI and FastMCP. Probe route f
 
 - `PrometheusManager`. It installs default HTTP metrics, wraps the app with middleware, and mounts `GET /metrics`. `add_middleware` and `add_metrics_router` take a `Starlette` app.
 - `make_inbound_request_id_instrumentation`, a sample HTTP callback that counts requests arriving with `X-Request-ID`. Register it with `add_http_instrumentation` before `add_middleware`.
+- `EventLoopLagMonitor`, the runtime probe `asyncio_event_loop_lag_seconds`. It does not read the request. Request latency cannot tell a slow dependency from a blocked loop. The composition root constructs it on `PrometheusManager.registry`, then `start()` and `stop()` it with the running loop. There is no process-wide default registry.
 - Default HTTP series exclude `LIVEZ_ENDPOINT`, `READYZ_ENDPOINT`, and `METRICS_ENDPOINT`, imported from `shared_config`. The scrape router mounts `METRICS_ENDPOINT`.
 
 ## Does not belong here
@@ -27,3 +28,4 @@ Import from `shared_prometheus`:
 
 - `PrometheusManager`
 - `make_inbound_request_id_instrumentation`
+- `EventLoopLagMonitor`
