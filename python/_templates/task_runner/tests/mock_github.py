@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
-import httpx2 as httpx
+import httpx2
 from githubkit import GitHub
 from githubkit.auth import UnauthAuthStrategy
 
@@ -35,7 +35,7 @@ class MockGithub:
     """
 
     github: GitHub[Any]
-    requests: list[httpx.Request] = field(default_factory=lambda: [])
+    requests: list[httpx2.Request] = field(default_factory=lambda: [])
 
 
 def mock_github() -> MockGithub:
@@ -44,9 +44,9 @@ def mock_github() -> MockGithub:
     Returns:
         The SDK instance and the list that will collect every request it makes.
     """
-    requests: list[httpx.Request] = []
+    requests: list[httpx2.Request] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         """Route the two endpoints the client uses and record the request.
 
         Args:
@@ -58,14 +58,14 @@ def mock_github() -> MockGithub:
         requests.append(request)
         path = request.url.path
         if path.endswith(_RATE_LIMIT_PATH):
-            return httpx.Response(200, json=FAKE_RATE_LIMIT)
+            return httpx2.Response(200, json=FAKE_RATE_LIMIT)
         if path.endswith(_SEARCH_PATH):
-            return httpx.Response(200, json=FAKE_GITHUB_SEARCH)
-        return httpx.Response(404, json={"message": "Not Found"})
+            return httpx2.Response(200, json=FAKE_GITHUB_SEARCH)
+        return httpx2.Response(404, json={"message": "Not Found"})
 
     github = GitHub(
         UnauthAuthStrategy(),
-        async_transport=httpx.MockTransport(handler),
+        async_transport=httpx2.MockTransport(handler),
         http_cache=False,
         auto_retry=False,
     )

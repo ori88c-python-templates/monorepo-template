@@ -11,7 +11,7 @@ dependencies = [
     # httpx with a deprecation warning otherwise. Pin the preferred path so the
     # SDK, and the MockTransport the tests hand it, use one library everywhere.
     "hishel[async,httpx2]~=1.4.0",
-    "httpx2~=2.16.0",
+    "httpx2~=2.16.2",
     "shared-config",
     "structlog~=26.1.0",
 ]
@@ -20,7 +20,7 @@ dependencies = [
 shared-config = { workspace = true }
 
 [build-system]
-requires = ["uv_build>=0.12.9,<0.14"]
+requires = ["uv_build>=0.13.9,<0.14"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
