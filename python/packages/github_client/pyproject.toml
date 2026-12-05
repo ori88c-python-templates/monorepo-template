@@ -11,7 +11,7 @@ dependencies = [
     # httpx with a deprecation warning otherwise. Pin the preferred path so the
     # SDK, and the MockTransport the tests hand it, use one library everywhere.
     "hishel[async,httpx2]~=1.4.0",
-    "httpx2~=2.16.2",
+    "httpx2>=2.16.2,<2.18.0",
     "shared-config",
     "structlog~=26.1.0",
 ]

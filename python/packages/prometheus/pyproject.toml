@@ -19,7 +19,7 @@ shared-middlewares = { workspace = true }
 
 [dependency-groups]
 dev = [
-    "httpx~=0.28.1",
+    "httpx>=0.28.1,<0.30.0",
 ]
 
 [build-system]
