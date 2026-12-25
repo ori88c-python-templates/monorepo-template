@@ -183,7 +183,7 @@ A client for an external resource lives in `python/packages/`, even when only on
 ├── LICENSE
 ├── compose.yaml                      Redis and Postgres; HTTP and migrate services follow add_app.py
 ├── .env.example                      one env file for every process; copy to .env
-├── .pre-commit-config.yaml           ruff, pyright, lint-imports, uv audit
+├── .pre-commit-config.yaml           ruff, pyright, lint-imports
 ├── .cursor/
 │   ├── rules/                        every Python file: invariants, logging, config, tests, naming
 │   └── skills/                       scaffold-scripts, alembic, client-packages, add-app-category
@@ -386,7 +386,7 @@ uv run python ../ci_scripts/lint_app_imports.py
 
 ## Pre-commit hooks
 
-The root [`.pre-commit-config.yaml`](.pre-commit-config.yaml) runs ruff format (as a check), ruff check, and pyright for `python/`, `ci_scripts/`, and `scaffold_scripts/`, then `lint-imports` for every installed app, then `uv audit --locked`. No pytest and no Docker in the hook. Install it once per clone:
+The root [`.pre-commit-config.yaml`](.pre-commit-config.yaml) runs ruff format (as a check), ruff check, and pyright for `python/`, `ci_scripts/`, and `scaffold_scripts/`, then `lint-imports` for every installed app. No pytest and no Docker in the hook. Install it once per clone:
 
 ```bash
 uv run --directory python pre-commit install
