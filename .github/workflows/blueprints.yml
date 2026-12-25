@@ -48,7 +48,7 @@ jobs:
         run: uv run --no-project python ci_scripts/list_blueprints.py --repo-root . --github-output "$GITHUB_OUTPUT"
 
   blueprint:
-    name: Blueprint ${{ matrix.category }}
+    name: Blueprint ${{ matrix.category }} (scaffold and checks)
     needs: select
     if: needs.select.outputs.categories != '[]'
     runs-on: ubuntu-24.04

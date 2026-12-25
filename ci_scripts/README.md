@@ -4,7 +4,7 @@ Four commands feed the workflows. `select_affected.py` chooses the tests a chang
 
 ## Matrices
 
-`list_app_images.py` prints the directories under `python/apps` that hold a `Dockerfile`, sorted. `list_blueprints.py` prints the directories under `python/_templates` that hold a `pyproject.toml`, plus each existing `tests/unit`, `tests/integration`, or `tests/e2e` directory of those blueprints. Both take `--repo-root` and an optional `--github-output`. Images append `apps=` as one JSON line. Blueprints append `categories=` and `suites=`. An empty `python/apps` prints `[]`, and the Image build job is skipped. A new blueprint directory is a new Blueprints lint job and one job per existing suite, with no workflow edit.
+`list_app_images.py` prints the directories under `python/apps` that hold a `Dockerfile`, sorted. `list_blueprints.py` prints the directories under `python/_templates` that hold a `pyproject.toml`, plus each existing `tests/unit`, `tests/integration`, or `tests/e2e` directory of those blueprints. Both take `--repo-root` and an optional `--github-output`. Images append `apps=` as one JSON line. Blueprints append `categories=` and `suites=`. An empty `python/apps` prints `[]`, and the Image build job is skipped. A new blueprint directory is a new Blueprints scaffold-and-checks job and one job per existing suite, with no workflow edit.
 
 ```text
 uv run --no-project python ci_scripts/list_app_images.py --repo-root .
