@@ -6,10 +6,10 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.14,<3.15"
 dependencies = [
-    "fastapi~=0.165.0",
+    "fastapi~=0.168.3",
     "feature-flags-db",
     "fastapi-middlewares",
-    "prometheus-client~=0.26.0",
+    "prometheus-client~=0.27.0",
     "shared-config",
     "shared-distribution",
     "shared-log-manager",
@@ -17,7 +17,7 @@ dependencies = [
     "shared-postgres",
     "shared-prometheus",
     "shared-redis",
-    "uvicorn[standard]~=0.54.0",
+    "uvicorn[standard]~=0.58.0",
 ]
 
 [project.scripts]
@@ -28,7 +28,7 @@ type = "fastapi"
 
 [dependency-groups]
 dev = [
-    "httpx~=0.28.1",
+    "httpx~=0.29.0",
     "pytest~=9.2.0",
     "pytest-asyncio~=1.5.0",
     "testcontainers~=4.15.0",

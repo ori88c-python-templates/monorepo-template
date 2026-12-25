@@ -6,9 +6,9 @@ readme = "README.md"
 requires-python = ">=3.14,<3.15"
 license = "MIT"
 dependencies = [
-    "psycopg[binary]~=3.3.9",
+    "psycopg[binary]~=3.3.10",
     "shared-config",
-    "sqlalchemy[asyncio]~=2.1.9",
+    "sqlalchemy[asyncio]~=2.1.10",
     "structlog~=26.1.0",
 ]
 

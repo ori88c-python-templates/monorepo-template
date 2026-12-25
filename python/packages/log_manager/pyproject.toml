@@ -15,7 +15,7 @@ shared_log_manager = "shared_log_manager.testing"
 
 [dependency-groups]
 dev = [
-    "fastmcp~=4.2.6",
+    "fastmcp~=4.2.10",
 ]
 
 [tool.uv.sources]

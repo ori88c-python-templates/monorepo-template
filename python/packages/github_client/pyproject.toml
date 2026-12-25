@@ -6,12 +6,12 @@ readme = "README.md"
 requires-python = ">=3.14,<3.15"
 license = "MIT"
 dependencies = [
-    "githubkit~=0.17.1",
-    # githubkit 0.17 runs on httpx2 when it is installed and falls back to legacy
+    "githubkit~=0.18.0",
+    # githubkit 0.18 runs on httpx2 when it is installed and falls back to legacy
     # httpx with a deprecation warning otherwise. Pin the preferred path so the
     # SDK, and the MockTransport the tests hand it, use one library everywhere.
-    "hishel[async,httpx2]~=1.4.0",
-    "httpx2~=2.16.2",
+    "hishel[async,httpx2]~=2.1.0",
+    "httpx2~=2.18.1",
     "shared-config",
     "structlog~=26.1.0",
 ]

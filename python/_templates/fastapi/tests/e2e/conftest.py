@@ -105,7 +105,7 @@ def app(throwaway_stores: ThrowawayStores, e2e_log_stream: BytesIO) -> FastAPI:
 async def client(app: FastAPI) -> AsyncGenerator[AsyncClient]:
     """Start the app lifespan once and yield an HTTP client.
 
-    httpx 0.28's ``ASGITransport`` does not run lifespan, so this fixture
+    httpx's ``ASGITransport`` does not run lifespan, so this fixture
     enters ``lifespan_context`` itself.
 
     Args:

@@ -7,7 +7,7 @@ requires-python = ">=3.14,<3.15"
 license = "MIT"
 dependencies = [
     "pydantic~=2.14.4",
-    "pydantic-settings~=2.16.3",
+    "pydantic-settings~=2.16.4",
 ]
 
 [build-system]
