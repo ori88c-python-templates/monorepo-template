@@ -35,6 +35,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       categories: ${{ steps.categories.outputs.categories }}
+      suites: ${{ steps.categories.outputs.suites }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -90,8 +91,36 @@ jobs:
         working-directory: python
         run: uv run lint-imports --config "apps/$APP/pyproject.toml"
 
+  blueprint-test:
+    name: Blueprint ${{ matrix.blueprint_suite.category }} (${{ matrix.blueprint_suite.suite }})
+    needs: select
+    if: needs.select.outputs.suites != '[]'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        blueprint_suite: ${{ fromJson(needs.select.outputs.suites) }}
+    env:
+      APP: smoke_${{ matrix.blueprint_suite.category }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          save-cache: false
+
+      - name: Install dependencies
+        working-directory: python
+        run: uv sync --frozen --all-packages --all-groups
+
+      - name: Scaffold the app
+        working-directory: python
+        run: uv run python ../scaffold_scripts/add_app.py ${{ matrix.blueprint_suite.category }} "$APP"
+
       - name: pytest
         working-directory: python
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: uv run --directory "apps/$APP" pytest -v --tb=short
+        run: uv run --directory "apps/$APP" pytest tests/${{ matrix.blueprint_suite.suite }} -v --tb=short

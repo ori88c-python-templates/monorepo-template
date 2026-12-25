@@ -7,8 +7,18 @@ import json
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import TypedDict
+
+from helpers.app_suites import SUITES
 
 Lister = Callable[[Path], list[str]]
+
+
+class BlueprintSuite(TypedDict):
+    """One existing ``tests/<suite>`` directory for one blueprint category."""
+
+    category: str
+    suite: str
 
 
 def apps_with_dockerfile(python_dir: Path) -> list[str]:
@@ -35,6 +45,28 @@ def blueprint_categories(python_dir: Path) -> list[str]:
         add command accepts.
     """
     return _directories_with(python_dir / "_templates", "pyproject.toml")
+
+
+def blueprint_suites(python_dir: Path) -> list[BlueprintSuite]:
+    """Return existing blueprint suite directories, categories sorted.
+
+    A suite is included only when ``python/_templates/<category>/tests/<suite>``
+    is a directory. The order inside one category is unit, then integration,
+    then e2e.
+
+    Args:
+        python_dir: The ``python/`` workspace directory.
+
+    Returns:
+        One ``{category, suite}`` object per existing suite directory.
+    """
+    found: list[BlueprintSuite] = []
+    for category in blueprint_categories(python_dir):
+        tests = python_dir / "_templates" / category / "tests"
+        for suite in SUITES:
+            if (tests / suite).is_dir():
+                found.append({"category": category, "suite": suite})
+    return found
 
 
 def write_github_output_list(path: Path, name: str, values: list[str]) -> None:

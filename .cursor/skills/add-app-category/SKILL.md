@@ -52,4 +52,4 @@ uv run --directory apps/smoke_<category> pytest
 uv run python ../scaffold_scripts/delete_app.py smoke_<category>
 ```
 
-The Blueprints workflow runs the same steps for every category on each change under `python/_templates`, `python/packages`, or `scaffold_scripts`.
+The Blueprints workflow runs the same lint steps for every category on each change under `python/_templates`, `python/packages`, or `scaffold_scripts`. Each existing suite of the scaffolded app (`unit`, `integration`, `e2e`) is its own job. Locally, `uv run --directory apps/smoke_<category> pytest` still runs every suite.

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers.directory_lists import apps_with_dockerfile, blueprint_categories
+from helpers.directory_lists import apps_with_dockerfile, blueprint_categories, blueprint_suites
 from list_app_images import main as images_main
 from list_blueprints import main as blueprints_main
 
@@ -43,10 +43,35 @@ def test_blueprint_categories_need_a_pyproject(tmp_path: Path) -> None:
     assert blueprint_categories(tmp_path / "elsewhere") == []
 
 
+def test_blueprint_suites_skip_a_missing_directory(tmp_path: Path) -> None:
+    """A category without ``tests/integration`` does not get that suite."""
+    templates = tmp_path / "python" / "_templates"
+    fastapi = templates / "fastapi"
+    fastapi.mkdir(parents=True)
+    (fastapi / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    (fastapi / "tests" / "unit").mkdir(parents=True)
+    (fastapi / "tests" / "integration").mkdir()
+    (fastapi / "tests" / "e2e").mkdir()
+    task_runner = templates / "task_runner"
+    task_runner.mkdir()
+    (task_runner / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    (task_runner / "tests" / "unit").mkdir(parents=True)
+    (task_runner / "tests" / "e2e").mkdir()
+
+    assert blueprint_suites(tmp_path / "python") == [
+        {"category": "fastapi", "suite": "unit"},
+        {"category": "fastapi", "suite": "integration"},
+        {"category": "fastapi", "suite": "e2e"},
+        {"category": "task_runner", "suite": "unit"},
+        {"category": "task_runner", "suite": "e2e"},
+    ]
+    assert blueprint_suites(tmp_path / "elsewhere") == []
+
+
 def test_commands_print_json_and_append_github_output(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Both commands print one JSON list and append one ``name=`` line."""
+    """Images print one JSON list. Blueprints print categories and suites."""
     python_dir = tmp_path / "python"
     (python_dir / "apps" / "orders_api").mkdir(parents=True)
     (python_dir / "apps" / "orders_api" / "Dockerfile").write_text("FROM scratch\n")
@@ -57,7 +82,7 @@ def test_commands_print_json_and_append_github_output(
     images_main(["--repo-root", str(tmp_path), "--github-output", str(output)])
     assert json.loads(capsys.readouterr().out) == ["orders_api"]
     blueprints_main(["--repo-root", str(tmp_path), "--github-output", str(output)])
-    assert json.loads(capsys.readouterr().out) == ["fastapi"]
+    assert json.loads(capsys.readouterr().out) == {"categories": ["fastapi"], "suites": []}
 
     lines = output.read_text(encoding="utf-8").splitlines()
-    assert lines == ['apps=["orders_api"]', 'categories=["fastapi"]']
+    assert lines == ['apps=["orders_api"]', 'categories=["fastapi"]', "suites=[]"]
