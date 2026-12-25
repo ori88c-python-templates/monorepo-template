@@ -34,7 +34,7 @@ def _pyproject(identity: PackageIdentity) -> str:
         'license = "MIT"\n'
         "\n"
         "[build-system]\n"
-        'requires = ["uv_build>=0.13.9,<0.14"]\n'
+        'requires = ["uv_build>=0.13.9,<0.15"]\n'
         'build-backend = "uv_build"\n'
         "\n"
         "[tool.uv.build-backend]\n"
