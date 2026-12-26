@@ -10,7 +10,7 @@ dependencies = [
     "prometheus-fastapi-instrumentator~=8.1.1",
     "shared-config",
     "shared-middlewares",
-    "starlette~=1.10.0",
+    "starlette~=1.11.2",
 ]
 
 [tool.uv.sources]
