@@ -7,7 +7,7 @@ requires-python = ">=3.14,<3.15"
 license = "MIT"
 dependencies = [
     "secure~=2.0.2",
-    "starlette~=1.10.0",
+    "starlette>=1.10,<1.12",
 ]
 
 [dependency-groups]
