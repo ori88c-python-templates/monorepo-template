@@ -350,7 +350,7 @@ wheels = [
 
 [[package]]
 name = "fastapi-middlewares"
-version = "1.0.1"
+version = "1.0.2"
 source = { editable = "packages/fastapi_middlewares" }
 dependencies = [
     { name = "secure" },
@@ -933,7 +933,7 @@ wheels = [
 
 [[package]]
 name = "monorepo-template"
-version = "1.1.1"
+version = "1.2.0"
 source = { virtual = "." }
 dependencies = [
     { name = "fastapi-middlewares" },
@@ -1538,7 +1538,7 @@ source = { editable = "packages/distribution" }
 
 [[package]]
 name = "shared-log-manager"
-version = "1.0.1"
+version = "2.0.0"
 source = { editable = "packages/log_manager" }
 dependencies = [
     { name = "shared-config" },
@@ -1561,7 +1561,7 @@ dev = [{ name = "fastmcp", specifier = "~=4.2.10" }]
 
 [[package]]
 name = "shared-middlewares"
-version = "1.0.1"
+version = "1.0.2"
 source = { editable = "packages/middlewares" }
 dependencies = [
     { name = "starlette" },
@@ -1603,7 +1603,7 @@ requires-dist = [
 
 [[package]]
 name = "shared-prometheus"
-version = "1.1.1"
+version = "1.1.2"
 source = { editable = "packages/prometheus" }
 dependencies = [
     { name = "prometheus-client" },
