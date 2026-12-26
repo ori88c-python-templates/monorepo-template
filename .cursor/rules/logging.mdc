@@ -28,7 +28,7 @@ class UsersService:
 users_service = UsersService(log_manager.get_child_logger("UsersService"))
 ```
 
-Never `structlog.configure()`, `logging.getLogger(__name__)`, a module-level logger, or a component that constructs `LogManager`. `bound_contextvars` is allowed: the `with` block unbinds the fields. Do not log `correlation_id`, `env`, `app`, `instance`, or `app.version` as call-site kwargs; the manager stamps them. Do not log a `SecretStr`, a `.get_secret_value()` result, or an assembled DSN.
+Never `structlog.configure()`, `logging.getLogger(__name__)`, a module-level logger, or a component that constructs `LogManager`. `bound_contextvars` is allowed: the `with` block unbinds the fields. Do not log `correlation_id` or any `ProcessIdentity` field as a call-site kwarg; the manager stamps those keys. Current blueprints stamp `env`, `app`, `instance`, and `app.version`. Do not log a `SecretStr`, a `.get_secret_value()` result, or an assembled DSN.
 
 The message is a short lowercase dotted event name (`"redis.connect.failed"`), never an f-string. Variable data goes in kwargs. Use `.exception(...)` inside `except`. Uncaught hooks use `.error(..., exc_info=exc)` because they are not inside the original `except`.
 

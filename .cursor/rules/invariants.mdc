@@ -10,7 +10,7 @@ alwaysApply: false
 
 Everywhere else, take clients, services, and loggers on `__init__`. Do not construct `AppConfig`, a client, a service, or `LogManager` there.
 
-No module-level I/O objects and no `structlog.configure()`.
+No module-level I/O objects and no `structlog.configure()`. `LogManager` requires the stream and does not default it. When the stream argument is omitted, `LifecycleManager` passes `sys.stdout.buffer`.
 
 ```python
 # BAD - the service constructs its dependency

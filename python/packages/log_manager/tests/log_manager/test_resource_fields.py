@@ -3,11 +3,8 @@
 import socket
 from io import BytesIO
 
-import pytest
-
-from shared_config import Environment, LoggerConfig
-from shared_log_manager import LogManager
-from shared_log_manager.testing import ManagerFactory, read_records
+from shared_config import Environment
+from shared_log_manager.testing import ManagerFactory, default_process_identity, read_records
 
 
 def test_every_record_carries_resource_fields(
@@ -16,8 +13,10 @@ def test_every_record_carries_resource_fields(
 ) -> None:
     """env, app, instance, and app.version are present with their gold-standard values."""
     log = make_manager(
-        env=Environment.STAGING,
-        app_version="9.9.9",
+        identity=default_process_identity(
+            env=Environment.STAGING,
+            app_version="9.9.9",
+        ),
     ).get_child_logger("UsersService")
 
     log.info("user.created")
@@ -33,7 +32,10 @@ def test_two_managers_do_not_share_env(make_manager: ManagerFactory, sink: Bytes
     """A second manager's env does not leak into the first manager's records."""
     other_sink = BytesIO()
     first = make_manager(stream=sink)
-    second = make_manager(env=Environment.PROD, stream=other_sink)
+    second = make_manager(
+        identity=default_process_identity(env=Environment.PROD),
+        stream=other_sink,
+    )
 
     first.get_child_logger("First").info("first.event")
     second.get_child_logger("Second").info("second.event")
@@ -42,14 +44,3 @@ def test_two_managers_do_not_share_env(make_manager: ManagerFactory, sink: Bytes
     (second_record,) = read_records(other_sink)
     assert first_record["env"] == Environment.DEV.value
     assert second_record["env"] == Environment.PROD.value
-
-
-def test_empty_app_name_is_rejected() -> None:
-    """A blank app field would make every record untraceable."""
-    with pytest.raises(ValueError, match="app_name"):
-        LogManager(
-            LoggerConfig(),
-            env=Environment.DEV,
-            app_version="0.1.0",
-            app_name="",
-        )

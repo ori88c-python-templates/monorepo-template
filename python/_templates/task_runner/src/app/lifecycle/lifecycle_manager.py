@@ -8,12 +8,13 @@ from typing import Any, BinaryIO, Final
 
 from githubkit import GitHub
 
-from github_client import GithubAdapter, GithubClient
 from app.config import APP_NAME, AppConfig
 from app.lifecycle.cancel_on_sigterm import cancel_on_sigterm
+from app.lifecycle.process_identity import TaskRunnerProcessIdentity
 from app.services import CsvReportWriter
 from app.state import AppClients, AppServices, AppState
 from app.task_runner import TaskRunner
+from github_client import GithubAdapter, GithubClient
 from shared_distribution import installed_app_version
 from shared_log_manager import (
     LogManager,
@@ -61,8 +62,9 @@ class LifecycleManager:
         Args:
             app_config: Fully validated configuration, built by the caller so that a bad
                 environment fails before anything is constructed.
-            stream: Binary stream for ``LogManager``. Defaults to stdout. Tests pass a
-                buffer so they can read the run's logs. Production omits it.
+            stream: Binary stream for ``LogManager``. When omitted, this manager
+                passes ``sys.stdout.buffer``. ``LogManager`` does not choose a stream.
+                Tests pass a buffer so they can read the run's logs.
             github: Pre-built SDK. Production leaves this unset and the client builds its
                 own. Tests pass one on a mock transport so no lifecycle unit test opens
                 a socket. The client itself is still constructed here, with this
@@ -72,10 +74,12 @@ class LifecycleManager:
         self._github: Final = github
         self._log_manager: Final = LogManager(
             app_config.logger,
-            env=app_config.ENV,
-            app_version=installed_app_version(APP_NAME),
-            app_name=APP_NAME,
-            stream=stream,
+            TaskRunnerProcessIdentity(
+                env=app_config.ENV,
+                app_name=APP_NAME,
+                app_version=installed_app_version(APP_NAME),
+            ),
+            stream if stream is not None else sys.stdout.buffer,
         )
         self._logger: Final = self._log_manager.get_child_logger(_LIFECYCLE_LOGGER_NAME)
 

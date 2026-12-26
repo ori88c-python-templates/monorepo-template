@@ -22,7 +22,7 @@ services/        business logic owned by this app
 
 `github_client` supplies `GithubClient` and `GithubAdapter`. Logging is `shared_log_manager`. The installed version is `shared_distribution`. This app does not grow `clients/`, `logger/`, or `distribution/` for those.
 
-`TaskRunner` calls a service. A service does not call a client. Only `lifecycle/` constructs `TaskRunner`. The runner stays thin: data transformation, retries, or I/O there means a service is missing. `lifecycle/` is the only package that imports every layer. `config/` is cross-cutting.
+`TaskRunner` calls a service. A service does not call a client. Only `lifecycle/` constructs `TaskRunner`. The runner stays thin: data transformation, retries, or I/O there means a service is missing. `lifecycle/` is the only package that imports every layer. `lifecycle/process_identity.py` owns `TaskRunnerProcessIdentity`. `config/` is cross-cutting.
 
 `LifecycleManager.__init__` does not grow a parameter per setting. Deployment values stay on the config model. The constructor seams that are not settings are the log `stream` and a client test double such as `github`.
 

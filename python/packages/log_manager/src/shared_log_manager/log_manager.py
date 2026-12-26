@@ -1,24 +1,18 @@
 """Construction of named, structured child loggers without any global state."""
 
 import json
-import socket
-import sys
-from types import MappingProxyType
 from typing import Any, BinaryIO, Final
 
 import structlog
 from structlog.processors import NAME_TO_LEVEL
 from structlog.typing import EventDict, FilteringBoundLogger, Processor, WrappedLogger
 
-from shared_config import Environment, LoggerConfig
+from shared_config import LoggerConfig
+from shared_log_manager.process_identity import ProcessIdentity
 
 _TIMESTAMP_KEY: Final = "ts"
 _MESSAGE_KEY: Final = "msg"
 _LOGGER_NAME_KEY: Final = "context"
-_ENV_KEY: Final = "env"
-_APP_KEY: Final = "app"
-_INSTANCE_KEY: Final = "instance"
-_APP_VERSION_KEY: Final = "app.version"
 
 
 class LogManager:
@@ -43,20 +37,19 @@ class LogManager:
     text stream would encode using the locale, which on Windows is still a legacy code
     page that cannot represent most of Unicode.
 
-    Every record is also stamped with process identity: ``env``, ``app``, ``instance``,
-    and ``app.version``. Those keys are not taken from ``LoggerConfig``. ``app`` is the
-    ``app_name`` argument, which may contain hyphens and is not the env-prefix name.
+    Every record is also stamped with the process identity the caller built.
+    Those keys are not taken from ``LoggerConfig``. This class copies
+    :meth:`~shared_log_manager.process_identity.ProcessIdentity.resource_fields`
+    and does not look up the host name or the installed version.
     """
 
     def __init__(
         self,
         config: LoggerConfig,
-        env: Environment,
-        app_version: str,
-        app_name: str,
-        stream: BinaryIO | None = None,
+        identity: ProcessIdentity,
+        stream: BinaryIO,
     ) -> None:
-        """Build the shared logging pipeline from configuration.
+        """Build the shared logging pipeline from configuration and identity.
 
         Args:
             config: Logging settings. ``MIN_LOG_LEVEL`` is already constrained to
@@ -64,30 +57,16 @@ class LogManager:
                 :class:`~shared_config.logger_config.LogLevel`, so the lookup below
                 cannot fail. ``ENABLE_UVICORN_ACCESS_LOGS`` is not applied here; the
                 composition root installs that bridge.
-            env: Deployment environment. Bound to the ``env`` key as its string value.
-            app_version: Installed distribution version. The composition root looks
-                this up once and injects it; this class only stamps the string.
-            app_name: Value of the ``app`` field on every record. Any non-empty
-                string is legal.
-            stream: Binary stream to write records to. Defaults to stdout. Tests pass a
-                ``BytesIO`` or an open file to capture output; production has no reason
-                to pass anything.
-
-        Raises:
-            ValueError: If ``app_name`` is empty.
+            identity: Process fields stamped on every record. The caller builds this.
+                This class only copies the values.
+            stream: Binary stream that receives every record. Required: this class does
+                not choose stdout. Tests pass a ``BytesIO`` or an open file.
+                ``LifecycleManager`` passes ``sys.stdout.buffer`` when the stream
+                argument is omitted.
         """
-        if not app_name:
-            raise ValueError("app_name must be non-empty so records can be traced to an app.")
-        self._stream: Final = stream if stream is not None else sys.stdout.buffer
+        self._stream: Final = stream
         self._writer: Final = structlog.BytesLogger(self._stream)
-        self._resource_fields: Final = MappingProxyType(
-            {
-                _ENV_KEY: env.value,
-                _APP_KEY: app_name,
-                _INSTANCE_KEY: socket.gethostname(),
-                _APP_VERSION_KEY: app_version,
-            }
-        )
+        self._resource_fields: Final = identity.resource_fields()
         self._processors: Final = self._build_processors()
         self._wrapper_class: Final = structlog.make_filtering_bound_logger(
             NAME_TO_LEVEL[config.MIN_LOG_LEVEL.value]
@@ -140,7 +119,7 @@ class LogManager:
             event_dict: The record being processed.
 
         Returns:
-            ``event_dict`` with ``env``, ``app``, ``instance``, and ``app.version`` set.
+            ``event_dict`` with the process identity fields set.
         """
         event_dict.update(self._resource_fields)
         return event_dict
@@ -149,9 +128,8 @@ class LogManager:
         """Assemble the processor chain applied to every record.
 
         Order matters: contextvars are merged first, then process identity (so a
-        call-site kwarg cannot drop ``env`` / ``app`` / ``instance`` /
-        ``app.version``), then exception and Unicode handling, then the key
-        renames, and the renderer last.
+        call-site kwarg cannot drop the identity keys), then exception and Unicode
+        handling, then the key renames, and the renderer last.
 
         Returns:
             The processor chain, ending in the renderer.

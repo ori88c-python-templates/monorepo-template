@@ -14,7 +14,7 @@ Do not add `tests/__init__.py` outside `shared_log_manager`. A second one collid
 
 Shared fixtures go in the nearest `conftest.py`. Do not copy a fixture into a second file when the parent conftest already provides it.
 
-`sink`, `log_manager`, and `make_manager` come from `shared_log_manager`. Do not define them again. Read a buffer with `read_records` from `shared_log_manager.testing`. `LogManager(...)` belongs only in that package's own suite. A loader in a test takes `env_file=None` or a temp file, not the repo `.env`. Unit tests do not install process hooks (`sys.excepthook`, the root stdlib logger, signal handlers).
+`sink`, `log_manager`, and `make_manager` come from `shared_log_manager`. Do not define them again. Read a buffer with `read_records` from `shared_log_manager.testing`. `make_manager` takes an optional `ProcessIdentity`. `LogManager(...)` belongs only in that package's own suite. A loader in a test takes `env_file=None` or a temp file, not the repo `.env`. Unit tests do not install process hooks (`sys.excepthook`, the root stdlib logger, signal handlers).
 
 `monkeypatch`, `unittest.mock.patch`, and reassigning module or instance attributes are forbidden. Inject the dependency.
 

@@ -1,0 +1,29 @@
+---
+description: Validation lives in _validate_* methods, grouped by the kind of check
+globs: python/**/*.py
+alwaysApply: false
+---
+
+# Validation
+
+A constructor or `__post_init__` calls validators. A method that builds a value does not also validate.
+
+Group checks of the same kind in one method. `_validate_non_empty_fields` owns every mandatory empty-string check on that class. A unique field may have its own method when the error or the rule is specific, such as `_validate_app_name`. A subclass with several extra fields of the same kind uses a grouped name such as `_validate_non_empty_extra_fields` when it needs a subclass-specific rule.
+
+```python
+# BAD - validation mixed into the method that builds the mapping
+def resource_fields(self) -> MappingProxyType[str, str]:
+    if not self.app_version:
+        raise ValueError("app_version must be non-empty")
+    return MappingProxyType({...})
+
+# GOOD - __post_init__ validates; resource_fields only builds
+def __post_init__(self) -> None:
+    self._validate_non_empty_fields()
+    self._validate_no_colliding_keys()
+
+def resource_fields(self) -> MappingProxyType[str, str]:
+    return MappingProxyType({...})
+```
+
+A subclass validates its own fields first, then calls `super().__post_init__()`. Do not reuse a base validator name for a different set of fields.

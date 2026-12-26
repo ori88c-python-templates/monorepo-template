@@ -1,10 +1,10 @@
 """The real stdout path, driven through a subprocess.
 
-Everything else in this suite injects a stream. These tests deliberately do not, so the
-default ``sys.stdout.buffer`` path is exercised for real and the raw bytes a shell would
-see are what gets asserted. An earlier implementation wrapped stdout in a
-``TextIOWrapper``, which closed stdout when it was garbage collected; every in-process
-test passed while a plain ``python app.py`` was broken. Hence the subprocess.
+Everything else in this suite injects a buffer. These tests pass ``sys.stdout.buffer``
+explicitly, so the raw bytes a shell would see are what gets asserted. An earlier
+implementation wrapped stdout in a ``TextIOWrapper``, which closed stdout when it was
+garbage collected; every in-process test passed while a plain ``python app.py`` was
+broken. Hence the subprocess.
 """
 
 import gc
@@ -25,6 +25,9 @@ import sys
 
 from shared_config import Environment, LoggerConfig, LogLevel
 from shared_log_manager import LogManager
+from shared_log_manager.testing import default_process_identity
+
+IDENTITY = default_process_identity(env=Environment.DEV)
 """
 
 HEBREW = "חגי תשרי"
@@ -64,14 +67,14 @@ def parse_stdout(result: subprocess.CompletedProcess[bytes]) -> list[dict[str, A
     return [json.loads(line) for line in text.splitlines() if line]
 
 
-def test_default_stream_writes_json_records_to_stdout() -> None:
-    """With no stream argument, records go to stdout in the documented shape."""
+def test_stdout_stream_writes_json_records_to_stdout() -> None:
+    """When the caller passes stdout, records go there in the documented shape."""
     result = run_script(
         """
         manager = LogManager(
             LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG),
-            env=Environment.DEV,
-            app_version="0.1.0", app_name="billing-api",
+            IDENTITY,
+            stream=sys.stdout.buffer,
         )
         manager.get_child_logger("UsersService").info("user.created", user_id=42)
         """
@@ -99,8 +102,8 @@ def test_stdout_receives_literal_utf8_bytes() -> None:
         f"""
         manager = LogManager(
             LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG),
-            env=Environment.DEV,
-            app_version="0.1.0", app_name="billing-api",
+            IDENTITY,
+            stream=sys.stdout.buffer,
         )
         manager.get_child_logger("UsersService").info("user.created", name="{HEBREW}")
         """
@@ -125,8 +128,8 @@ def test_output_stays_utf8_under_a_legacy_locale_encoding() -> None:
         assert sys.stdout.encoding.lower().replace("-", "") == "cp1252", sys.stdout.encoding
         manager = LogManager(
             LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG),
-            env=Environment.DEV,
-            app_version="0.1.0", app_name="billing-api",
+            IDENTITY,
+            stream=sys.stdout.buffer,
         )
         manager.get_child_logger("UsersService").info("user.created", name="{HEBREW}")
         """,
@@ -148,8 +151,8 @@ def test_stdout_survives_a_garbage_collected_manager() -> None:
         """
         first = LogManager(
             LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG),
-            env=Environment.DEV,
-            app_version="0.1.0", app_name="billing-api",
+            IDENTITY,
+            stream=sys.stdout.buffer,
         )
         first.get_child_logger("First").info("first.event")
 
@@ -158,8 +161,8 @@ def test_stdout_survives_a_garbage_collected_manager() -> None:
 
         second = LogManager(
             LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG),
-            env=Environment.DEV,
-            app_version="0.1.0", app_name="billing-api",
+            IDENTITY,
+            stream=sys.stdout.buffer,
         )
         second.get_child_logger("Second").info("second.event")
 
@@ -186,8 +189,8 @@ def test_many_managers_can_be_created_and_dropped() -> None:
         for index in range(25):
             manager = LogManager(
                 LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG),
-                env=Environment.DEV,
-                app_version="0.1.0", app_name="billing-api",
+                IDENTITY,
+                stream=sys.stdout.buffer,
             )
             manager.get_child_logger("Churn").info("event", index=index)
             del manager
@@ -210,8 +213,8 @@ def test_records_are_flushed_as_they_are_written() -> None:
 
         manager = LogManager(
             LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG),
-            env=Environment.DEV,
-            app_version="0.1.0", app_name="billing-api",
+            IDENTITY,
+            stream=sys.stdout.buffer,
         )
         manager.get_child_logger("UsersService").info("before.crash")
         os._exit(3)

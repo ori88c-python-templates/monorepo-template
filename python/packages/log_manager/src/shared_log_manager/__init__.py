@@ -10,6 +10,7 @@ or FastMCP installers. None of these functions import FastAPI, FastMCP, or uvico
 from shared_log_manager.asyncio_exception_handler import make_asyncio_exception_handler
 from shared_log_manager.fastmcp_log_handler import install_fastmcp_logging
 from shared_log_manager.log_manager import LogManager
+from shared_log_manager.process_identity import ProcessIdentity
 from shared_log_manager.stdlib_log_bridge import install_stdlib_log_bridge
 from shared_log_manager.stdlib_log_handler import StdlibLogHandler
 from shared_log_manager.sys_excepthook import make_sys_excepthook
@@ -20,6 +21,7 @@ from shared_log_manager.uvicorn_log_handler import UvicornLogHandler
 
 __all__ = [
     "LogManager",
+    "ProcessIdentity",
     "StdlibLogHandler",
     "UvicornAsgiExceptionFilter",
     "UvicornLogHandler",

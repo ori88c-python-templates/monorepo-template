@@ -11,7 +11,8 @@ Injectable structured logging. One `LogManager` per process is built by the comp
 
 ## Belongs here
 
-- `LogManager`. Construct it with a `LoggerConfig`, an `Environment`, an `app_version`, and a non-empty `app_name`. `app_name` is the `app` field on every record. It may contain hyphens. It is not the env-prefix name (`billing_api`).
+- `ProcessIdentity`. Abstract base with `env`, `instance`, and `app_version`. `instance` defaults to the host name. A subclass implements `extra_fields()` for the keys that category stamps, such as `app`. `resource_fields()` merges both and is what `LogManager` copies.
+- `LogManager`. Construct it with a `LoggerConfig`, a `ProcessIdentity`, and a binary stream. The stream is required. This class does not choose stdout.
 - `get_child_logger(name)`. The name is the `context` field. Pass that child into the component. Do not keep a module-level logger.
 - Bridges that turn stdlib loggers into children of `LogManager`. They attach a handler to a logger name. They do not import FastAPI, FastMCP, or uvicorn.
   - `install_uvicorn_error_logging` and `install_uvicorn_access_logging`
@@ -23,6 +24,8 @@ Injectable structured logging. One `LogManager` per process is built by the comp
 ## Does not belong here
 
 - `LoggerConfig` and `Environment`. Those stay in `shared_config`.
+- A category's concrete identity. Each blueprint owns that subclass in `lifecycle/process_identity.py`.
+- Choosing stdout. `LifecycleManager` passes `sys.stdout.buffer` when the stream argument is omitted. `LogManager` requires the stream and does not choose one.
 - A global logger, a process-wide `structlog.configure()`, or a dependency on FastAPI or FastMCP.
 
 ## Exports
@@ -30,6 +33,7 @@ Injectable structured logging. One `LogManager` per process is built by the comp
 Import from `shared_log_manager`:
 
 - `LogManager`
+- `ProcessIdentity`
 - `UvicornLogHandler`, `UvicornAsgiExceptionFilter`
 - `install_uvicorn_access_logging`, `install_uvicorn_error_logging`, `install_fastmcp_logging`, `install_stdlib_log_bridge`
 - `StdlibLogHandler`
@@ -42,6 +46,6 @@ Other packages test components that take a child logger by using this package. D
 - Request the `log_manager` fixture. This package registers it with pytest. A local `conftest.py` does not build another manager.
 - Pass `log_manager.get_child_logger("Name")` into the component. `Name` is the log `context`.
 - Request `sink` when the test needs the buffer. Read the lines with `read_records` imported from `shared_log_manager.testing`. Do not copy that function.
-- Request `make_manager` only to change the level, environment, app name, app version, or stream. The default `log_manager` fixture already uses `Environment.DEV`, `app_version="0.1.0"`, and `app_name="billing-api"`.
-- Do not call `LogManager(...)` in a test. This package's own suite has two exceptions: the test that an empty `app_name` is rejected, and the stdout subprocess scripts, which cannot see a fixture.
+- Request `make_manager` only to change the level, identity, or stream. The default `log_manager` fixture already uses `Environment.DEV`, `app_version="0.1.0"`, and `app_name="billing-api"`.
+- Do not call `LogManager(...)` in a test. This package's own suite has two exceptions: identity validation tests, and the stdout subprocess scripts, which cannot see a fixture.
 - Production code imports `shared_log_manager`. It does not import `shared_log_manager.testing`.

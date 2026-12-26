@@ -161,7 +161,7 @@ Import Linter only sees **directory-sized** layers. Two modules in the same pack
 | Directory | Import | Owns |
 | --- | --- | --- |
 | `packages/config` | `shared_config` | Resource config models and loaders, plus the `/livez`, `/readyz`, and `/metrics` path constants. Each app composes its own `AppConfig` from the models. |
-| `packages/log_manager` | `shared_log_manager` | `LogManager`, structured JSON logging, uvicorn and stdlib bridges, the shared pytest logger fixture. |
+| `packages/log_manager` | `shared_log_manager` | `LogManager`, `ProcessIdentity`, structured JSON logging, uvicorn and stdlib bridges, the shared pytest logger fixture. |
 | `packages/middlewares` | `shared_middlewares` | Correlation id middleware, the unhandled-exception handler, request-id header constants. |
 | `packages/fastapi_middlewares` | `fastapi_middlewares` | FastAPI-only middleware such as secure headers. |
 | `packages/redis` | `shared_redis` | `RedisClient`. Key helpers prefix every key with the app name. |
@@ -327,7 +327,7 @@ Every record is one JSON object, including uvicorn lines, so the same keys can b
 ```
 
 - `context` is the component: the `get_child_logger` name, a route name, or a bridge such as `uvicorn`.
-- `env`, `app`, `instance`, and `app.version` are stamped by the manager. Call sites never pass them.
+- `env`, `instance`, and `app.version` are stamped from `ProcessIdentity`. Current blueprints also stamp `app`. Call sites never pass those keys. A later category may stamp different extra fields.
 - `correlation_id` is bound by the shared middleware on HTTP apps, so the route, the service, and the client share it.
 - `msg` is a short lowercase dotted event. Variable data goes in keyword fields.
 
@@ -416,6 +416,7 @@ Rules are split so each is written once. [`.cursor/rules/`](.cursor/rules) appli
 - `file-naming` module filenames name the concept, readable without their directory
 - `variable-naming` dicts are `<value>_by_<key>`; sorted lists use `asc_by_` / `desc_by_`; for-loop headers stay a short name
 - `final` never-reassigned constants and attributes are `Final`
+- `validation` checks live in `_validate_*` methods, grouped by the kind of check
 
 Each blueprint's `.cursor/rules/` holds only what that category does differently: its architecture layers, where a route or a primitive gets its logger, how its tests reach a real store. `add_app.py` copies that directory into the new app.
 
