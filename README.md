@@ -43,7 +43,7 @@ Three blueprints ship, descended from the [FastAPI](https://github.com/ori88c-py
 - **Smart tests CI** 🎯: The Tests workflow reads the workspace dependency graph and runs only the packages and apps a change affects. A package change selects that package and everything that depends on it; an app change selects that app only. Each app suite (unit, integration, e2e) is its own job, so durations are visible.
 - **Blueprints tested in CI** 🧱: On every change to a blueprint, a shared package, or the scaffold scripts, the Blueprints workflow scaffolds a fresh app from each category and runs ruff (check and format), pyright, and lint-imports against it. Each existing suite (unit, integration, e2e) is its own job, so durations are visible.
 - **One `.env`, one lock, one venv, one Compose stack** 🔗: A single uv workspace under `python/`, one `.env` at the repository root with per-app prefixes, and one `compose.yaml` that starts Redis and Postgres. HTTP apps and migrate services are added after `add_app.py`.
-- **AI rules and skills that keep the conventions** 🤖: Root rules cover every Python file; blueprint rules cover what one category does differently. Skills document the scaffold scripts, Alembic, client packages, and adding a new template category, so AI-assisted edits copy this architecture instead of inventing one.
+- **AI rules and skills that keep the conventions** 🤖: [`AGENTS.md`](AGENTS.md) is the index an agent reads first. Root rules cover every Python file; blueprint rules cover what one category does differently. Skills document the scaffold scripts, Alembic, client packages, and adding a new template category, so AI-assisted edits copy this architecture instead of inventing one.
 - **Production-shaped ops** 🚢: Non-root multi-stage images built from one context, Kubernetes probes and a Prometheus scrape on HTTP apps (including `asyncio_event_loop_lag_seconds`, so a blocked loop is a different signal from slow HTTP), Alembic out of band, and a task-runner shape for jobs.
 - **Supply-chain hygiene** 🔒: SHA-pinned Actions, weekly Dependabot for the `uv` lockfile and GitHub Actions, and a `uv audit` workflow on push, pull request, and a weekly schedule.
 
@@ -180,12 +180,13 @@ A client for an external resource lives in `python/packages/`, even when only on
 ```text
 .
 ├── README.md
+├── AGENTS.md                         index an agent reads first
 ├── LICENSE
 ├── compose.yaml                      Redis and Postgres; HTTP and migrate services follow add_app.py
 ├── .env.example                      one env file for every process; copy to .env
 ├── .pre-commit-config.yaml           ruff, pyright, lint-imports
 ├── .cursor/
-│   ├── rules/                        every Python file: invariants, logging, config, tests, naming
+│   ├── rules/                        Python files, plus lockfile and commits
 │   └── skills/                       scaffold-scripts, alembic, client-packages, add-app-category
 ├── scaffold_scripts/                 add, rename, delete apps and packages
 ├── ci_scripts/                       affected-test selection, lint-imports, workflow matrices
@@ -406,7 +407,7 @@ Every workflow discovers apps by directory. Adding or deleting an app needs no C
 
 ## AI rules and skills
 
-Rules are split so each is written once. [`.cursor/rules/`](.cursor/rules) applies to every Python file:
+Rules are split so each is written once. Most [`.cursor/rules/`](.cursor/rules) apply to every Python file. `lockfile` and `commits` apply to the repo:
 
 - `invariants` zero global state; only `lifecycle` and `main` construct the graph
 - `logging` loggers are injected; the composition root is the only place that builds them
@@ -414,9 +415,11 @@ Rules are split so each is written once. [`.cursor/rules/`](.cursor/rules) appli
 - `tests` test layout, nearest fixtures, and the ban on monkeypatching
 - `docstrings` Google-style docstrings on every module, class, and function
 - `file-naming` module filenames name the concept, readable without their directory
-- `variable-naming` dicts are `<value>_by_<key>`; sorted lists use `asc_by_` / `desc_by_`; for-loop headers stay a short name
+- `local-code` dicts are `<value>_by_<key>`; sorted lists use `asc_by_` / `desc_by_`; for-loop headers stay a short name; a name of at most five words replaces a comment
 - `final` never-reassigned constants and attributes are `Final`
 - `validation` checks live in `_validate_*` methods, grouped by the kind of check
+- `lockfile` a version or dependency bump under `python/` is unfinished until `uv.lock` matches every workspace member
+- `commits` titles use a prefix, stay within 75 characters, and name one change
 
 Each blueprint's `.cursor/rules/` holds only what that category does differently: its architecture layers, where a route or a primitive gets its logger, how its tests reach a real store. `add_app.py` copies that directory into the new app.
 
