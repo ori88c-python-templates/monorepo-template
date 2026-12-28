@@ -21,18 +21,19 @@ def validate_logger_for_environment(
     Args:
         environment: Deployment environment from :func:`load_environment`.
         logger: That app's logger settings.
-        app_name: App directory name. The error cites ``<APP>__LOGGER__MIN_LOG_LEVEL``.
+        app_name: App directory name. Validated so a bad identity fails before the
+            production rule runs. The error cites ``LOGGER__MIN_LOG_LEVEL``.
 
     Raises:
         ValueError: If ``app_name`` is not an identifier, or if the level is debug
             while ``environment`` is production.
     """
-    prefix = validate_app_name(app_name).upper()
+    validate_app_name(app_name)
     if environment is not Environment.PROD:
         return
     if logger.MIN_LOG_LEVEL is LogLevel.DEBUG:
         message = (
-            f"{prefix}__LOGGER__MIN_LOG_LEVEL=debug is not allowed when ENV=prod: "
+            "LOGGER__MIN_LOG_LEVEL=debug is not allowed when ENV=prod: "
             "debug logging risks writing sensitive payloads to the log stream."
         )
         raise ValueError(message)

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from shared_config.loading import USE_ROOT_ENV, UseRootEnv, load_model
+from shared_config.loading import DISCOVER_ENV_FILES, DiscoverEnvFiles, load_model
 
 
 class PrometheusConfig(BaseModel):
@@ -26,19 +26,32 @@ class PrometheusConfig(BaseModel):
 
 def load_prometheus_config(
     *,
-    env_file: Path | UseRootEnv | None = USE_ROOT_ENV,
+    app_name: str | None = None,
+    env_file: Path | DiscoverEnvFiles | None = DISCOVER_ENV_FILES,
 ) -> PrometheusConfig:
     """Load ``PROMETHEUS__SHOULD_GZIP``.
 
+    Discovery reads the chosen env files from disk.
+
     Args:
-        env_file: File to read after the process environment. Omit it to use the
-            repo-root ``.env`` when that file exists. Pass ``None`` to ignore files.
+        app_name: App directory name when an app process may override the shared
+            gzip flag. Omit it for a caller that should read only the root file.
+        env_file: Files to merge under the process environment. Omit it to discover
+            the root ``.env`` and, when ``app_name`` is set, the app ``.env``. Pass
+            ``None`` to ignore files. Pass a path to read that file only. The
+            process environment wins over every file.
 
     Returns:
         Validated scrape settings. Unset means gzip stays off.
 
     Raises:
+        ValueError: If ``app_name`` is not a lowercase identifier.
         ValidationError: If the value is not a boolean.
         FileNotFoundError: If ``env_file`` cannot be resolved.
     """
-    return load_model(PrometheusConfig, env_prefix="PROMETHEUS__", env_file=env_file)
+    return load_model(
+        PrometheusConfig,
+        env_prefix="PROMETHEUS__",
+        env_file=env_file,
+        app_name=app_name,
+    )

@@ -5,8 +5,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from shared_config.loading import USE_ROOT_ENV, UseRootEnv, load_model
-from shared_config.names import validate_app_name
+from shared_config.loading import DISCOVER_ENV_FILES, DiscoverEnvFiles, load_model
 
 
 class LogLevel(StrEnum):
@@ -32,9 +31,9 @@ class LoggerConfig(BaseModel):
     """Logging configuration for one app.
 
     ``LogManager`` applies ``MIN_LOG_LEVEL`` only. Whether uvicorn access lines
-    are installed is a composition-root decision in that app. Each app has its own
-    ``<APP>__LOGGER__*`` block so one local process can run at debug while another
-    stays at info.
+    are installed is a composition-root decision in that app. The root env file may
+    set ``LOGGER__*`` defaults. An app env file overrides those defaults so one
+    local process can run at debug while another stays at info.
 
     Attributes:
         MIN_LOG_LEVEL: Lowest severity that will be emitted. Records below this level
@@ -52,14 +51,19 @@ class LoggerConfig(BaseModel):
 def create_logger_config(
     app_name: str,
     *,
-    env_file: Path | UseRootEnv | None = USE_ROOT_ENV,
+    env_file: Path | DiscoverEnvFiles | None = DISCOVER_ENV_FILES,
 ) -> LoggerConfig:
-    """Load ``<APP>__LOGGER__*``.
+    """Load ``LOGGER__*`` for ``app_name``.
+
+    Discovery reads the chosen env files from disk.
 
     Args:
-        app_name: App directory name, such as ``billing_api``.
-        env_file: File to read after the process environment. Omit it to use the
-            repo-root ``.env`` when that file exists. Pass ``None`` to ignore files.
+        app_name: App directory name, such as ``billing_api``. Selects the app
+            ``.env`` during discovery.
+        env_file: Files to merge under the process environment. Omit it to discover
+            the root ``.env`` and the app ``.env`` when those files exist. Pass
+            ``None`` to ignore files. Pass a path to read that file only. The
+            process environment wins over every file.
 
     Returns:
         Validated logger settings. Unset fields keep the defaults (``info``, access
@@ -70,5 +74,4 @@ def create_logger_config(
         ValidationError: If a value is not a known level or a boolean.
         FileNotFoundError: If ``env_file`` cannot be resolved.
     """
-    prefix = f"{validate_app_name(app_name).upper()}__LOGGER__"
-    return load_model(LoggerConfig, env_prefix=prefix, env_file=env_file)
+    return load_model(LoggerConfig, env_prefix="LOGGER__", env_file=env_file, app_name=app_name)

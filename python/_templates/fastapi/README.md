@@ -18,7 +18,8 @@ uv run --directory apps/billing_api billing-api
 uv run --directory apps/billing_api pytest
 ```
 
-Settings come from the repo-root `.env`. This app reads `BILLING_API__SERVER__PORT`.
+After install, settings come from the repo-root `.env` and `python/apps/<name>/.env`. This app reads `SERVER__PORT`. Copy `.env.example` to `.env` in the installed app directory.
+
 Migrations:
 
 ```text
@@ -31,4 +32,4 @@ The image builds from the `python/` directory:
 docker build -f apps/billing_api/Dockerfile .
 ```
 
-`MONOREPO_ROOT=/app` lets the process read environment variables when the image has no `.env`.
+`MONOREPO_ROOT=/app` lets the process discover `/app/.env` and `/app/apps/<name>/.env` when those files exist. Compose still injects values through `env_file`.

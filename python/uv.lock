@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.14.*"
 
 [manifest]
@@ -1522,14 +1522,10 @@ version = "1.0.2"
 source = { editable = "packages/config" }
 dependencies = [
     { name = "pydantic" },
-    { name = "pydantic-settings" },
 ]
 
 [package.metadata]
-requires-dist = [
-    { name = "pydantic", specifier = "~=2.14.4" },
-    { name = "pydantic-settings", specifier = "~=2.16.4" },
-]
+requires-dist = [{ name = "pydantic", specifier = "~=2.14.4" }]
 
 [[package]]
 name = "shared-distribution"

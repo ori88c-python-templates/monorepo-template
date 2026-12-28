@@ -3,16 +3,10 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from shared_config import load_redis_config, repo_root
 from shared_config.loading import repo_root as loading_repo_root
-
-
-def _markers(root: Path) -> None:
-    """Create the two files ``repo_root`` searches for."""
-    (root / "python").mkdir(parents=True)
-    (root / "python" / "pyproject.toml").write_text("", encoding="utf-8")
-    (root / "README.md").write_text("readme\n", encoding="utf-8")
 
 
 def test_repo_root_is_the_checkout_that_contains_this_package() -> None:
@@ -51,32 +45,60 @@ def test_missing_markers_raise(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
 
 
 def test_loader_reads_the_root_file_not_the_cwd_file(
+    checkout_root: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A .env next to the process is ignored. The root file is the one that counts."""
-    root = tmp_path / "repo"
-    _markers(root)
-    (root / ".env").write_text("REDIS__HOST=from-root\n", encoding="utf-8")
+    """A .env next to the process is ignored. Discovery uses the repo root."""
+    (checkout_root / ".env").write_text("REDIS__HOST=from-root\n", encoding="utf-8")
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     (elsewhere / ".env").write_text("REDIS__HOST=from-cwd\n", encoding="utf-8")
-    monkeypatch.setenv("MONOREPO_ROOT", str(root))
     monkeypatch.chdir(elsewhere)
     assert load_redis_config().HOST == "from-root"
 
 
-def test_explicit_none_ignores_the_root_file(
+def test_explicit_none_ignores_the_root_file(checkout_root: Path) -> None:
+    """env_file=None skips the root file. HOST is required, so the load fails."""
+    (checkout_root / ".env").write_text("REDIS__HOST=from-root\n", encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_redis_config(env_file=None)
+
+
+def test_explicit_none_ignores_the_app_file(checkout_root: Path) -> None:
+    """env_file=None skips the app file even when app_name is set."""
+    (checkout_root / ".env").write_text("REDIS__HOST=from-root\n", encoding="utf-8")
+    app_dir = checkout_root / "python" / "apps" / "billing_api"
+    app_dir.mkdir(parents=True)
+    (app_dir / ".env").write_text("REDIS__HOST=from-app\n", encoding="utf-8")
+    with pytest.raises(ValidationError):
+        load_redis_config(app_name="billing_api", env_file=None)
+
+
+def test_explicit_none_still_reads_the_process_environment(
+    checkout_root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """env_file=None still takes HOST from the process environment."""
+    (checkout_root / ".env").write_text("REDIS__HOST=from-root\n", encoding="utf-8")
+    monkeypatch.setenv("REDIS__HOST", "from-process")
+    assert load_redis_config(env_file=None).HOST == "from-process"
+
+
+def test_empty_process_value_overrides_the_file(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """env_file=None reads the process environment and skips every file."""
-    root = tmp_path / "repo"
-    _markers(root)
-    (root / ".env").write_text("REDIS__HOST=from-root\n", encoding="utf-8")
-    monkeypatch.setenv("MONOREPO_ROOT", str(root))
-    monkeypatch.setenv("REDIS__HOST", "from-process")
-    assert load_redis_config(env_file=None).HOST == "from-process"
+    """An explicit empty process value wins over a non-empty file value."""
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "REDIS__HOST=127.0.0.1\nREDIS__PASSWORD=from-file\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("REDIS__PASSWORD", "")
+    loaded = load_redis_config(env_file=env_file)
+    assert loaded.PASSWORD is not None
+    assert loaded.PASSWORD.get_secret_value() == ""
 
 
 def test_missing_explicit_env_file_is_an_error(tmp_path: Path) -> None:

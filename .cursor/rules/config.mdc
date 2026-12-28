@@ -8,7 +8,7 @@ alwaysApply: false
 
 Resource models use `ALL_CAPS` fields that match env leaves (`POSTGRES__HOST`).
 
-`AppConfig` stays in the app. It is a plain model, not a `BaseSettings` root. One settings root cannot mix unprefixed `REDIS__*` with `BILLING_API__SERVER__*`. Shared unprefixed blocks come from `shared_config`: `create_logger_config`, `load_redis_config`, `create_postgres_config`, `create_server_config`, `create_mcp_config`, `load_prometheus_config`, `load_feature_flag_config`, and `load_environment`. `load_app_resource` is only for a model the app or a client package owns.
+`AppConfig` stays in the app. It is a plain model, not a `BaseSettings` root. Loaders in `shared_config` merge the repo-root `.env`, then the app `.env`, then the process environment. A checkout discovers `python/apps/<app>/.env`. An image discovers `apps/<app>/.env`. Shared blocks come from `shared_config`: `create_logger_config`, `load_redis_config`, `create_postgres_config`, `create_server_config`, `create_mcp_config`, `load_prometheus_config`, `load_feature_flag_config`, and `load_environment`. App loaders take `app_name` so they can find that app's env file. Shared loaders take optional `app_name`; Alembic omits it and reads only the root file. `load_app_resource` is only for a model the app or a client package owns. Env names have no app prefix: `SERVER__PORT`, `LOGGER__MIN_LOG_LEVEL`, `GITHUB__TOKEN`. `FEATURE_FLAG__*` and `POSTGRES__<KEY>__DATABASE` belong on the consuming app file; the root file keeps the database name as the Alembic and Compose fallback.
 
 A duration, timeout, or TTL is an `int` whose name ends in `_SECONDS` or `_MS` for the unit the client library takes. Do not use `timedelta`, and do not convert under the hood.
 

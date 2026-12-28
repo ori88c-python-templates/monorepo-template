@@ -1,23 +1,23 @@
 """Configuration for the shared PostgreSQL server and one chosen database."""
 
 from pathlib import Path
-from typing import Literal, Self
+from typing import Final, Literal, Self
 from urllib.parse import quote
 
 from pydantic import BaseModel, Field, PostgresDsn, SecretStr, model_validator
 
 from shared_config.loading import (
-    USE_ROOT_ENV,
-    UseRootEnv,
-    fields_from_env,
+    DISCOVER_ENV_FILES,
+    DiscoverEnvFiles,
+    fields_from_values,
     merged_environ,
-    resolve_env_file,
+    resolve_env_files,
 )
 from shared_config.names import validate_logical_database_key
 
 SslMode = Literal["disable", "require", "verify-full"]
 
-_BARE_DATABASE = "POSTGRES__DATABASE"
+_BARE_DATABASE: Final = "POSTGRES__DATABASE"
 
 
 class PostgresConfig(BaseModel):
@@ -122,31 +122,40 @@ class PostgresConfig(BaseModel):
 def create_postgres_config(
     logical_key: str,
     *,
-    env_file: Path | UseRootEnv | None = USE_ROOT_ENV,
+    app_name: str | None = None,
+    env_file: Path | DiscoverEnvFiles | None = DISCOVER_ENV_FILES,
 ) -> PostgresConfig:
     """Load the shared Postgres server and one physical database name.
 
     ``logical_key`` selects ``POSTGRES__<KEY>__DATABASE``. Host, credentials, SSL,
     and timeouts come from the unprefixed ``POSTGRES__*`` block. Two callers that
-    pass the same key share a database. One process may call this twice.
+    pass the same key share a database. One process may call this twice. An app
+    process passes ``app_name`` so its env file can override the root fallback.
+    Discovery reads those env files from disk once.
 
     Args:
         logical_key: Inventory key such as ``fruits``. Not an app name and not the
             physical database name.
-        env_file: File to read after the process environment. Omit it to use the
-            repo-root ``.env`` when that file exists. Pass ``None`` to ignore files.
+        app_name: App directory name when an app process may override the shared
+            server block or the database name. Omit it for Alembic and other
+            non-app callers, which then read only the root file.
+        env_file: Files to merge under the process environment. Omit it to discover
+            the root ``.env`` and, when ``app_name`` is set, the app ``.env``. Pass
+            ``None`` to ignore files. Pass a path to read that file only. The
+            process environment wins over every file.
 
     Returns:
         Validated settings whose ``DATABASE`` is the physical name.
 
     Raises:
-        ValueError: If the key is not an identifier, if ``POSTGRES__DATABASE`` is set,
-            or if ``POSTGRES__<KEY>__DATABASE`` is missing or empty.
+        ValueError: If the key is not an identifier, if ``app_name`` is not a
+            lowercase identifier, if ``POSTGRES__DATABASE`` is set, or if
+            ``POSTGRES__<KEY>__DATABASE`` is missing or empty.
         ValidationError: If the server settings are missing or invalid.
         FileNotFoundError: If ``env_file`` cannot be resolved.
     """
     logical_key = validate_logical_database_key(logical_key)
-    resolved = resolve_env_file(env_file)
+    resolved = resolve_env_files(env_file, app_name=app_name)
     values = merged_environ(resolved)
     if _BARE_DATABASE in values:
         message = (
@@ -163,10 +172,10 @@ def create_postgres_config(
             f"{logical_key!r}."
         )
         raise ValueError(message)
-    raw = fields_from_env(
+    raw = fields_from_values(
         PostgresConfig,
         env_prefix="POSTGRES__",
-        env_file=resolved,
+        values=values,
         exclude=frozenset({"DATABASE"}),
     )
     raw["DATABASE"] = physical

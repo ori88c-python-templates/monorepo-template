@@ -9,23 +9,50 @@ _NEW = AppIdentity(name="nightly_export", category="task_runner", port=None)
 def test_next_port_skips_comments_and_stays_at_least_8081() -> None:
     """Commented ports do not count, and the first app still starts at 8081."""
     assert next_app_port("") == 8081
-    assert next_app_port("# BILLING_API__SERVER__PORT=9000\n") == 8081
-    ports = "BILLING_API__SERVER__PORT=8081\nNOTES_MCP__SERVER__PORT=8082\n"
+    assert next_app_port("# SERVER__PORT=9000\n") == 8081
+    ports = "SERVER__PORT=8081\nSERVER__PORT=8082\n"
     assert next_app_port(ports) == 8083
 
 
-def test_env_prefix_after_a_backslash_escape_is_rewritten() -> None:
-    r"""``"\nGITHUB_REPORT__..."`` in a test literal is a token, not the tail of ``n``."""
-    source = r'"ENV=prod\nGITHUB_REPORT__LOGGER__MIN_LOG_LEVEL=debug\n"'
+def test_published_compose_port_reserves_the_number() -> None:
+    """A host mapping in Compose still counts when the env example is absent."""
+    compose = '    ports:\n      - "127.0.0.1:8090:8090"\n'
+    assert next_app_port(compose) == 8091
+
+
+def test_a_longer_key_that_ends_with_server_port_is_ignored() -> None:
+    """``FOO_SERVER__PORT`` is not the HTTP bind setting."""
+    assert next_app_port("FOO_SERVER__PORT=9000\n") == 8081
+
+
+def test_an_indented_commented_server_port_is_ignored() -> None:
+    """Compose comments are indented. They must not reserve a port."""
+    assert next_app_port("  # SERVER__PORT=9000\n") == 8081
+    assert next_app_port('    # SERVER__PORT: "9002"\n') == 8081
+
+
+def test_an_inline_commented_server_port_is_ignored() -> None:
+    """A live assignment may carry a comment. The comment is not a port."""
+    assert next_app_port("REDIS__HOST=redis  # SERVER__PORT=9000\n") == 8081
+
+
+def test_an_indented_commented_published_port_is_ignored() -> None:
+    """A commented host mapping is not a reservation."""
+    assert next_app_port('  # - "127.0.0.1:9000:9000"\n') == 8081
+
+
+def test_a_prefixed_server_port_token_is_ignored() -> None:
+    """``xSERVER__PORT`` is not the HTTP bind setting."""
+    assert next_app_port("xSERVER__PORT=9000\n") == 8081
+
+
+def test_resource_name_that_matches_the_proof_app_is_left_alone() -> None:
+    """``GITHUB_REPORT`` is a resource segment, not the ``github_report`` app token."""
+    source = "GITHUB_REPORT__OUTPUT_DIR_PATH=github_reports\nAPP_NAME = github_report\n"
 
     rewritten = replace_identity(source, _PROOF, _NEW)
 
-    assert rewritten == r'"ENV=prod\nNIGHTLY_EXPORT__LOGGER__MIN_LOG_LEVEL=debug\n"'
-
-
-def test_env_prefix_inside_another_identifier_is_left_alone() -> None:
-    """A longer identifier that ends with the prefix is not this app's variable."""
-    assert replace_identity("OTHER_GITHUB_REPORT__X=1", _PROOF, _NEW) == "OTHER_GITHUB_REPORT__X=1"
+    assert rewritten == "GITHUB_REPORT__OUTPUT_DIR_PATH=github_reports\nAPP_NAME = nightly_export\n"
 
 
 def test_symbol_after_an_escape_is_rewritten_and_a_suffix_is_not() -> None:

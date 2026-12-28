@@ -42,7 +42,7 @@ Three blueprints ship, descended from the [FastAPI](https://github.com/ori88c-py
 - **Blueprints plus scaffold scripts** 🏗️: `python/_templates/` holds one blueprint per category. You can add a blueprint of your own, such as an Airflow blueprint. `scaffold_scripts/` adds, renames, and deletes apps and packages, registers them in the workspace, and runs `uv lock`. No cookiecutter.
 - **Smart tests CI** 🎯: The Tests workflow reads the workspace dependency graph and runs only the packages and apps a change affects. A package change selects that package and everything that depends on it; an app change selects that app only. Each app suite (unit, integration, e2e) is its own job, so durations are visible.
 - **Blueprints tested in CI** 🧱: On every change to a blueprint, a shared package, or the scaffold scripts, the Blueprints workflow scaffolds a fresh app from each category and runs ruff (check and format), pyright, and lint-imports against it. Each existing suite (unit, integration, e2e) is its own job, so durations are visible.
-- **One `.env`, one lock, one venv, one Compose stack** 🔗: A single uv workspace under `python/`, one `.env` at the repository root with per-app prefixes, and one `compose.yaml` that starts Redis and Postgres. HTTP apps and migrate services are added after `add_app.py`.
+- **Layered config, one lock, one venv, one Compose stack** 🔗: A single uv workspace under `python/`, a shared root `.env` plus one `.env` per app, and one `compose.yaml` that starts Redis and Postgres. HTTP apps and migrate services are added after `add_app.py`.
 - **AI rules and skills that keep the conventions** 🤖: [`AGENTS.md`](AGENTS.md) is the index an agent reads first. Root rules cover every Python file; blueprint rules cover what one category does differently. Skills document the scaffold scripts, Alembic, client packages, and adding a new template category, so AI-assisted edits copy this architecture instead of inventing one.
 - **Production-shaped ops** 🚢: Non-root multi-stage images built from one context, Kubernetes probes and a Prometheus scrape on HTTP apps (including `asyncio_event_loop_lag_seconds`, so a blocked loop is a different signal from slow HTTP), Alembic out of band, and a task-runner shape for jobs.
 - **Supply-chain hygiene** 🔒: SHA-pinned Actions, weekly Dependabot for the `uv` lockfile and GitHub Actions, and a `uv audit` workflow on push, pull request, and a weekly schedule.
@@ -183,7 +183,7 @@ A client for an external resource lives in `python/packages/`, even when only on
 ├── AGENTS.md                         index an agent reads first
 ├── LICENSE
 ├── compose.yaml                      Redis and Postgres; HTTP and migrate services follow add_app.py
-├── .env.example                      one env file for every process; copy to .env
+├── .env.example                      shared env file; copy to .env
 ├── .pre-commit-config.yaml           ruff, pyright, lint-imports
 ├── .cursor/
 │   ├── rules/                        Python files, plus lockfile and commits
@@ -199,7 +199,7 @@ A client for an external resource lives in `python/packages/`, even when only on
     ├── .python-version               3.14
     ├── .dockerignore                 the image build context is this directory
     ├── packages/                     shared packages, one directory each
-    ├── apps/                         your apps; empty until you add one
+    ├── apps/                         your apps; empty until you add one. Each app has its own .env.example
     └── _templates/
         ├── fastapi/                  blueprint; import package app; not a workspace member
         ├── fastmcp/
@@ -226,7 +226,7 @@ uv run --directory python pre-commit install
 cp .env.example .env
 ```
 
-One `uv sync` installs every package and app into `python/.venv`. `pre-commit install` registers the Git hook once per clone. `.env.example` is a working local configuration for the Compose stack, not a list of placeholders; `.env` is git-ignored.
+One `uv sync` installs every package and app into `python/.venv`. `pre-commit install` registers the Git hook once per clone. `.env.example` is a working local configuration for the Compose stack, not a list of placeholders; `.env` is git-ignored. After you add an app, also copy `python/apps/<app>/.env.example` to `python/apps/<app>/.env`.
 
 ### Add an app
 
@@ -243,7 +243,7 @@ uv run --directory python python ../scaffold_scripts/add_app.py task_runner nigh
 Added task_runner app 'nightly_export'.
 ```
 
-`orders_api` becomes distribution `orders-api`, import package `orders_api`, and env prefix `ORDERS_API`. The command copies the blueprint into `python/apps/orders_api`, rewrites the import package and the import-linter contract, registers the app in `python/pyproject.toml` (workspace member, root dependency, ruff, pyright), appends `ORDERS_API__SERVER__PORT` to `.env.example`, and runs `uv lock` and `uv sync`. After lock and sync, add and rename re-sort the installed app's imports with `ruff check --fix --select I`. An HTTP app gets the next free port above `8080`, read from `.env.example` and `compose.yaml`. A task runner gets none.
+`orders_api` becomes distribution `orders-api` and import package `orders_api`. The command copies the blueprint into `python/apps/orders_api`, rewrites the import package and the import-linter contract, registers the app in `python/pyproject.toml` (workspace member, root dependency, ruff, pyright), writes the assigned `SERVER__PORT` into `python/apps/orders_api/.env.example`, and runs `uv lock` and `uv sync`. After lock and sync, add and rename re-sort the installed app's imports with `ruff check --fix --select I`. An HTTP app gets the next free port above `8080`, one above the highest of: active `SERVER__PORT` in installed app `.env.example` files, active `SERVER__PORT` in `compose.yaml`, and published `127.0.0.1:<port>:<port>` mappings in `compose.yaml`. Commented lines do not count. A task runner gets none.
 
 The command does not write `compose.yaml`. After it succeeds, add the app's service as [`.cursor/skills/scaffold-scripts/SKILL.md`](.cursor/skills/scaffold-scripts/SKILL.md) describes. That skill is what an AI agent follows when asked to add an app.
 
@@ -257,7 +257,7 @@ uv run --directory python python ../scaffold_scripts/delete_app.py shop_mcp
 Deleted app 'shop_mcp'.
 ```
 
-Rename keeps the category and the port. Delete removes the directory, the workspace registration, and the env lines immediately; there is no confirmation flag. When Compose still names the deleted app, delete prints a second line, `compose.yaml still references '<name>' on lines …`, and leaves `compose.yaml` unchanged. Both stop before writing when the source is missing or the target exists.
+Rename keeps the category and the port. Delete removes the directory and the workspace registration immediately; there is no confirmation flag. When Compose still names the deleted app, delete prints a second line, `compose.yaml still references '<name>' on lines …`, and leaves `compose.yaml` unchanged. Both stop before writing when the source is missing or the target exists.
 
 ### Add, rename, and delete a package
 
@@ -278,7 +278,7 @@ The argument is the import name. A leading `shared_` is not part of the director
 Package 'shared_gadget' is still required by orders_api, template fastapi.
 ```
 
-A database package also needs an Alembic tree, an inventory line in `.env.example`, and a migrate service. Those are [`.cursor/skills/alembic/SKILL.md`](.cursor/skills/alembic/SKILL.md), not the script.
+A database package also needs an Alembic tree, a `POSTGRES__<KEY>__DATABASE` line on the consuming app and as a root fallback, and a migrate service. Those are [`.cursor/skills/alembic/SKILL.md`](.cursor/skills/alembic/SKILL.md), not the script.
 
 ## Running
 
@@ -311,11 +311,18 @@ Stop the stack with `docker compose down`. Add `-v` to wipe the Postgres volume.
 
 ## Configuration
 
-One `.env` at the repository root. Every process reads it by absolute path, so the working directory does not matter, and the process environment wins over the file. `MONOREPO_ROOT` overrides the root discovery, which is how a container with no `.env` finds its settings.
+Shared settings live in the root `.env`. Each installed app also has its own `.env`: `python/apps/<app>/.env` in a checkout, and `apps/<app>/.env` in an image. Every process reads those files by absolute path, so the working directory does not matter. `MONOREPO_ROOT` overrides root discovery. A container with no `.env` gets its settings from the process environment, which Compose fills from `env_file`. Discovery reads `/app/.env` and `/app/apps/<app>/.env` only when those files exist.
 
-Shared resources are `RESOURCE__FIELD`: `REDIS__HOST`, `POSTGRES__USER`, `PROMETHEUS__SHOULD_GZIP`. Per-app process settings are `APP__RESOURCE__FIELD` with the app directory name uppercased: `ORDERS_API__SERVER__PORT`, `ORDERS_API__LOGGER__MIN_LOG_LEVEL`. `PORT` has no default, so two apps cannot both bind `8080` by accident.
+Precedence, highest first:
 
-Postgres database names are an inventory, keyed by logical database rather than by app: `POSTGRES__FEATURE_FLAGS__DATABASE=feature_flags`. `create_postgres_config("feature_flags")` reads that line. Two apps that pass the same key share the database. A bare `POSTGRES__DATABASE` is rejected.
+1. Process environment
+2. App `.env`
+3. Root `.env`
+4. Code defaults
+
+Put a value in the root file only if it describes the local stack or a default every process may inherit: `ENV`, `REDIS__*`, the Postgres server, `PROMETHEUS__SHOULD_GZIP`, and optional `LOGGER__*` defaults. App-specific settings have no app-name prefix: `SERVER__PORT`, `LOGGER__MIN_LOG_LEVEL`, `MCP__PATH`, `GITHUB__TOKEN`. `PORT` has no default, so two apps cannot both bind `8080` by accident. An exported `SERVER__PORT` overrides every process started from that shell.
+
+Postgres server fields stay in the root file. The feature-flags database name is documented on the FastAPI app as `POSTGRES__FEATURE_FLAGS__DATABASE`. The root file keeps the same key as the Alembic and Compose fallback. `create_postgres_config("feature_flags")` reads that inventory key. Two apps that pass the same key share the database. A bare `POSTGRES__DATABASE` is rejected.
 
 Each app composes a plain `AppConfig` from the `shared_config` loaders and calls the production validators it needs. Validation is strict and fails at startup: `debug` logging and `POSTGRES__SSL_MODE=disable` are rejected when `ENV=prod`. [`python/packages/config/README.md`](python/packages/config/README.md) lists every loader.
 
@@ -353,7 +360,7 @@ cd python
 docker build -f apps/orders_api/Dockerfile .
 ```
 
-The image is multi-stage and non-root, installs the one app with `uv sync --frozen --package <distribution> --no-dev --no-editable`, and sets `MONOREPO_ROOT=/app`. `python/.dockerignore` keeps the virtualenv, caches, tests, and blueprints out of the context. The default command starts the app; a migrate service overrides it with the Alembic command. There is no deploy workflow: where an image goes is a product decision.
+The image is multi-stage and non-root, installs the one app with `uv sync --frozen --package <distribution> --no-dev --no-editable`, and sets `MONOREPO_ROOT=/app`. `python/.dockerignore` keeps the virtualenv, caches, tests, blueprints, and nested `.env` files out of the context. `.env.example` may still be copied; discovery reads `.env`, not the example. The default command starts the app; a migrate service overrides it with the Alembic command. There is no deploy workflow: where an image goes is a product decision.
 
 ## Testing
 

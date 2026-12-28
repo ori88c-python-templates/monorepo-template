@@ -39,10 +39,10 @@ def test_repository_url_is_rejected() -> None:
 
 
 def test_loader_reads_the_github_segment(tmp_path: Path) -> None:
-    """The env prefix is the app name plus ``GITHUB``, not a bare ``GITHUB_REPORT``."""
+    """The loader reads ``GITHUB__ORG_URL`` from the chosen file."""
     env_file = tmp_path / ".env"
     env_file.write_text(
-        "GITHUB_REPORT__GITHUB__ORG_URL=https://github.com/python\n",
+        "GITHUB__ORG_URL=https://github.com/python\n",
         encoding="utf-8",
     )
     loaded = load_github_client_config("github_report", env_file=env_file)

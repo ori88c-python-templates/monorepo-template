@@ -6,8 +6,7 @@ from typing import Final, Self
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from shared_config.infrastructure_paths import LIVEZ_ENDPOINT, METRICS_ENDPOINT, READYZ_ENDPOINT
-from shared_config.loading import USE_ROOT_ENV, UseRootEnv, load_model
-from shared_config.names import validate_app_name
+from shared_config.loading import DISCOVER_ENV_FILES, DiscoverEnvFiles, load_model
 
 _INFRASTRUCTURE_PATHS: Final = frozenset({LIVEZ_ENDPOINT, READYZ_ENDPOINT, METRICS_ENDPOINT})
 
@@ -17,7 +16,7 @@ class McpConfig(BaseModel):
 
     The server name, instructions, and stateless HTTP mode stay constants in the
     app. Putting them in ``.env`` would let a typo rename the server clients
-    discover. Each app has its own ``<APP>__MCP__*`` block.
+    discover. Each FastMCP app keeps ``MCP__*`` in its own env file.
 
     Attributes:
         PATH: Path of the streamable HTTP endpoint. Defaults to ``/mcp``.
@@ -67,14 +66,19 @@ class McpConfig(BaseModel):
 def create_mcp_config(
     app_name: str,
     *,
-    env_file: Path | UseRootEnv | None = USE_ROOT_ENV,
+    env_file: Path | DiscoverEnvFiles | None = DISCOVER_ENV_FILES,
 ) -> McpConfig:
-    """Load ``<APP>__MCP__*``.
+    """Load ``MCP__*`` for ``app_name``.
+
+    Discovery reads the chosen env files from disk.
 
     Args:
-        app_name: App directory name, such as ``billing_api``.
-        env_file: File to read after the process environment. Omit it to use the
-            repo-root ``.env`` when that file exists. Pass ``None`` to ignore files.
+        app_name: App directory name, such as ``notes_mcp``. Selects the app
+            ``.env`` during discovery.
+        env_file: Files to merge under the process environment. Omit it to discover
+            the root ``.env`` and the app ``.env`` when those files exist. Pass
+            ``None`` to ignore files. Pass a path to read that file only. The
+            process environment wins over every file.
 
     Returns:
         Validated MCP settings. Unset fields keep ``/mcp`` and SSE enabled.
@@ -84,5 +88,4 @@ def create_mcp_config(
         ValidationError: If ``PATH`` is not an absolute product path.
         FileNotFoundError: If ``env_file`` cannot be resolved.
     """
-    prefix = f"{validate_app_name(app_name).upper()}__MCP__"
-    return load_model(McpConfig, env_prefix=prefix, env_file=env_file)
+    return load_model(McpConfig, env_prefix="MCP__", env_file=env_file, app_name=app_name)

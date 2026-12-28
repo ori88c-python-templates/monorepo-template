@@ -1,8 +1,9 @@
-"""Reusable sub-config models and the loaders that read the repo-root env file.
+"""Reusable sub-config models and the loaders that read layered env files.
 
-Apps compose these into their own ``AppConfig``. This package does not define one:
-a single ``BaseSettings`` root cannot mix unprefixed ``REDIS__*`` with
-``BILLING_API__SERVER__*``.
+Apps compose these into their own ``AppConfig``. This package does not define one.
+Discovery layers the repo-root ``.env``, then the app ``.env`` under
+``python/apps/<app>`` in a checkout or ``apps/<app>`` in an image, then the
+process environment.
 """
 
 from shared_config.environment import Environment, load_environment

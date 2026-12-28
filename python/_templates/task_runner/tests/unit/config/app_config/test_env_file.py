@@ -1,4 +1,4 @@
-"""Prefixed env keys reach the resource they name."""
+"""Resource env keys reach the model they name."""
 
 from pathlib import Path
 
@@ -7,9 +7,9 @@ from tests.load_app_config import load_app_config
 
 
 def test_nested_keys_reach_their_resource_model(tmp_path: Path) -> None:
-    """``GITHUB_REPORT__LOGGER__MIN_LOG_LEVEL`` lands on ``AppConfig.logger``."""
+    """``LOGGER__MIN_LOG_LEVEL`` lands on ``AppConfig.logger``."""
     env_file = tmp_path / ".env"
-    env_file.write_text("GITHUB_REPORT__LOGGER__MIN_LOG_LEVEL=error\n", encoding="utf-8")
+    env_file.write_text("LOGGER__MIN_LOG_LEVEL=error\n", encoding="utf-8")
 
     config = load_app_config(env_file)
 
@@ -17,10 +17,10 @@ def test_nested_keys_reach_their_resource_model(tmp_path: Path) -> None:
 
 
 def test_a_foreign_prefix_is_ignored(tmp_path: Path) -> None:
-    """One env file holds every app. This process only reads its own prefix."""
+    """A replacement env file may hold shared keys this process does not load."""
     env_file = tmp_path / ".env"
     env_file.write_text(
-        "REDIS__HOST=127.0.0.1\nGITHUB_REPORT__LOGGER__MIN_LOG_LEVEL=warning\n",
+        "REDIS__HOST=127.0.0.1\nLOGGER__MIN_LOG_LEVEL=warning\n",
         encoding="utf-8",
     )
 

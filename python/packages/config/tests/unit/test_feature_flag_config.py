@@ -26,7 +26,7 @@ def test_constructed_cache_ttl_round_trips() -> None:
 
 
 def test_loader_reads_the_unprefixed_variable(tmp_path: Path) -> None:
-    """FEATURE_FLAG__CACHE_TTL_SECONDS is shared by every app that uses flags."""
+    """FEATURE_FLAG__CACHE_TTL_SECONDS fills the cache TTL."""
     env_file = tmp_path / ".env"
     env_file.write_text("FEATURE_FLAG__CACHE_TTL_SECONDS=12\n", encoding="utf-8")
     assert load_feature_flag_config(env_file=env_file).CACHE_TTL_SECONDS == 12

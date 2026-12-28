@@ -46,7 +46,7 @@ async def test_failed_github_stop_is_logged_and_shutdown_continues(
     sink = _FlushRecordingStream()
     env_file = tmp_path / "settings.env"
     env_file.write_text(
-        f"GITHUB_REPORT__GITHUB_REPORT__OUTPUT_DIR_PATH={tmp_path.as_posix()}\n",
+        f"GITHUB_REPORT__OUTPUT_DIR_PATH={tmp_path.as_posix()}\n",
         encoding="utf-8",
     )
     github = AsyncMock(spec=GithubClient)

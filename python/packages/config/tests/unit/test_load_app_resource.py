@@ -1,4 +1,4 @@
-"""An app-owned model is loaded from ``<APP>__<RESOURCE>__*``."""
+"""An app-owned model is loaded from ``<RESOURCE>__*``."""
 
 from pathlib import Path
 
@@ -15,29 +15,16 @@ class _Widget(BaseModel):
     limit: int = 1
 
 
-def test_prefixed_fields_fill_the_model(tmp_path: Path) -> None:
-    """The app name and the resource segment both sit in front of the leaf."""
+def test_resource_fields_fill_the_model(tmp_path: Path) -> None:
+    """The resource segment sits in front of the leaf. The app name does not."""
     env_file = tmp_path / ".env"
     env_file.write_text(
-        "GITHUB_REPORT__GITHUB__ORG_URL=https://github.com/microsoft\n"
-        "GITHUB_REPORT__GITHUB__LIMIT=4\n",
+        "GITHUB__ORG_URL=https://github.com/microsoft\nGITHUB__LIMIT=4\n",
         encoding="utf-8",
     )
     loaded = load_app_resource(_Widget, "github_report", "GITHUB", env_file=env_file)
     assert loaded.org_url == "https://github.com/microsoft"
     assert loaded.limit == 4
-
-
-def test_another_apps_prefix_is_ignored(tmp_path: Path) -> None:
-    """Two apps can share one file without reading each other's resource."""
-    env_file = tmp_path / ".env"
-    env_file.write_text(
-        "BILLING_API__GITHUB__ORG_URL=https://github.com/acme\nGITHUB_REPORT__GITHUB__LIMIT=9\n",
-        encoding="utf-8",
-    )
-    loaded = load_app_resource(_Widget, "github_report", "GITHUB", env_file=env_file)
-    assert loaded.org_url == "https://example.test"
-    assert loaded.limit == 9
 
 
 def test_unset_fields_keep_defaults(tmp_path: Path) -> None:
@@ -52,14 +39,14 @@ def test_unset_fields_keep_defaults(tmp_path: Path) -> None:
 def test_invalid_value_is_rejected(tmp_path: Path) -> None:
     """The target model is what validates the raw string."""
     env_file = tmp_path / ".env"
-    env_file.write_text("GITHUB_REPORT__GITHUB__LIMIT=none\n", encoding="utf-8")
+    env_file.write_text("GITHUB__LIMIT=none\n", encoding="utf-8")
     with pytest.raises(ValidationError):
         load_app_resource(_Widget, "github_report", "GITHUB", env_file=env_file)
 
 
 @pytest.mark.parametrize("resource", ["github", "GITHUB-API", "1GITHUB", ""])
 def test_resource_must_be_an_uppercase_identifier(tmp_path: Path, resource: str) -> None:
-    """A lowercase or hyphenated segment would not match the env prefix rule."""
+    """A lowercase or hyphenated segment would not match the resource name rule."""
     env_file = tmp_path / ".env"
     env_file.write_text("", encoding="utf-8")
     with pytest.raises(ValueError, match="resource"):

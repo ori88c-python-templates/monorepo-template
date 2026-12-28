@@ -5,9 +5,10 @@
 # `.cursor/skills/scaffold-scripts/SKILL.md` describes the service to add here
 # for it, and the one-shot migrate service a logical database needs.
 #
-# Host processes keep 127.0.0.1 from .env. Containers override the hostnames
-# so they use the Compose network. Postgres creates feature_flags, the logical
-# database that `python/packages/feature_flags_db` owns.
+# Host processes keep 127.0.0.1 from the root .env. Containers override the
+# hostnames so they use the Compose network. Postgres creates feature_flags,
+# the logical database that `python/packages/feature_flags_db` owns. An app
+# service lists env_file: [.env, python/apps/<app>/.env].
 
 name: python-monorepo
 

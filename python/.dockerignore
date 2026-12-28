@@ -1,5 +1,9 @@
 # Context root is python/. Docker reads this file only from here.
 
+**/.env
+**/.env.*
+!**/.env.example
+
 .venv
 **/.venv
 _templates

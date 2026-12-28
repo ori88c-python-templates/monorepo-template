@@ -11,7 +11,7 @@ description: >-
 
 # Scaffold scripts
 
-Cookiecutter is not used. Run the commands below from the repository root. App commands update the app directory, `python/pyproject.toml`, and `.env.example`. Package commands update the package directory and `python/pyproject.toml`. Both then run `uv lock` and `uv sync --all-packages --all-groups`. Do not hand-edit those lists when a command can do it. App commands read `compose.yaml` only to choose a free port. After an app command succeeds, edit `compose.yaml` as described below. Do not leave that file for the script. Package commands do not read it.
+Cookiecutter is not used. Run the commands below from the repository root. App commands update the app directory and `python/pyproject.toml`. Add copies the blueprint `.env.example` into the new app. Package commands update the package directory and `python/pyproject.toml`. Both then run `uv lock` and `uv sync --all-packages --all-groups`. Do not hand-edit those lists when a command can do it. App commands read `compose.yaml` only to choose a free port. After an app command succeeds, edit `compose.yaml` as described below. Do not leave that file for the script. Package commands do not read it.
 
 Images copy every app with `COPY apps ./apps`. Add, rename, and delete do not edit Dockerfiles of other apps.
 
@@ -36,13 +36,13 @@ The command checks its arguments before it writes, then exits with one of these 
 - Rename, when the target exists: `App '<target>' already exists at python/apps/<target>.`
 - Delete, when the name is missing: `App '<name>' does not exist.`
 
-An app name matches `^[a-z][a-z0-9_]*$`. `orders_api` is distribution `orders-api`, import package `orders_api`, and env prefix `ORDERS_API`.
+An app name matches `^[a-z][a-z0-9_]*$`. `orders_api` is distribution `orders-api` and import package `orders_api`.
 
 ## Ports
 
-Add assigns the next integer above the highest `<APP>__SERVER__PORT` in `.env.example` and `compose.yaml`, and at least `8081`, for `fastapi` and `fastmcp`. The success line reports that port. A `task_runner` gets no port. Its success line does not mention one, and it does not consume a number the next HTTP app would have used. Rename keeps the category and, for an HTTP app, that port. Delete removes the app immediately. There is no confirmation flag.
+Add assigns the next integer above the highest of: active `SERVER__PORT` in installed app `.env.example` files, active `SERVER__PORT` in `compose.yaml`, and published `127.0.0.1:<port>:<port>` mappings in `compose.yaml`, and at least `8081`, for `fastapi` and `fastmcp`. Commented lines do not count. The success line reports that port. A `task_runner` gets no port. Its success line does not mention one, and it does not consume a number the next HTTP app would have used. Rename keeps the category and, for an HTTP app, the port recorded in that app's `.env.example`. A port changed only in `.env` is not consulted. Delete removes the app immediately. There is no confirmation flag.
 
-FastMCP also gets commented `<PREFIX>__MCP__*` lines in `.env.example`. A task runner gets commented `<PREFIX>__GITHUB__*` lines and `<PREFIX>__GITHUB_REPORT__OUTPUT_DIR_PATH`, and no `<PREFIX>__SERVER__PORT`.
+The copied FastMCP `.env.example` already has commented `MCP__*` lines. A task runner `.env.example` has commented `GITHUB__*` lines and `GITHUB_REPORT__OUTPUT_DIR_PATH`, and no `SERVER__PORT`. After add, copy the new app's `.env.example` to `.env`.
 
 ## Compose
 
@@ -54,21 +54,22 @@ A task runner is not part of `docker compose up`. Add its service with `profiles
 docker compose --profile <distribution-name> run --build --rm <distribution-name>
 ```
 
-It still sets `MONOREPO_ROOT=/app`. It waits for Redis or a migrate service only when that app actually uses them. A task runner that only calls an external API does not.
+It still sets `MONOREPO_ROOT=/app` and `env_file: [.env, python/apps/<name>/.env]`. It waits for Redis or a migrate service only when that app actually uses them. A task runner that only calls an external API does not.
 
 Add an HTTP app service named with the distribution name (`orders_api` becomes `orders-api`):
 
 - `dockerfile: apps/<name>/Dockerfile`
 - publish `127.0.0.1:<port>:<port>`
+- `env_file: [.env, python/apps/<name>/.env]`
 - `REDIS__HOST=redis`
-- `<PREFIX>__SERVER__PORT` set to the printed port
+- `SERVER__PORT` set to the printed port
 - `MONOREPO_ROOT=/app`
 
 A FastAPI app that uses Postgres also sets `POSTGRES__HOST=postgres` and waits until each logical database it uses has been migrated. A FastMCP app waits for healthy Redis only.
 
 One migrate service per logical database. Add one only when the new app uses a database that does not have one yet. The package, the image `COPY` lines, and the Alembic command are `.cursor/skills/alembic/SKILL.md`.
 
-Rename the app service, its Dockerfile path, and its env prefix. Keep the port. Point a migrate service at the new Dockerfile only when that service was built from the renamed app.
+Rename the app service, its Dockerfile path, and its `env_file` app path. Keep the port. Point a migrate service at the new Dockerfile only when that service was built from the renamed app.
 
 Delete removes the app service. Remove a migrate service only when no remaining app uses that logical database. Leave Redis, Postgres, and unrelated migrate services. When `delete_app.py` prints a second line naming Compose line numbers, those are the lines to edit; the command never edits them itself.
 
@@ -109,6 +110,6 @@ Rename rewrites `python/**/*.py`, every `pyproject.toml` under `python/` (includ
 
 After add, write the library and decide which apps depend on it. For a database package, follow `.cursor/skills/alembic/SKILL.md`. The logical key is not a function of the directory.
 
-After rename, update Compose, the env inventory, and prose when those files name the old package.
+After rename, update Compose and prose when those files name the old package. A database rename may also need `POSTGRES__<KEY>__DATABASE` updated in the consuming app `.env.example` and in the root `.env.example` fallback.
 
-After delete, remove a migrate service and an inventory line only when no remaining package uses that logical database.
+After delete, remove a migrate service and the `POSTGRES__<KEY>__DATABASE` lines in the consuming app `.env.example` and the root `.env.example` only when no remaining package uses that logical database.

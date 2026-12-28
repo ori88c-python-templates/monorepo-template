@@ -1,6 +1,6 @@
 # feature-flags-db
 
-The `feature_flags` logical database: one table and its Alembic history. The physical name is `POSTGRES__FEATURE_FLAGS__DATABASE`.
+The `feature_flags` logical database: one table and its Alembic history. The physical name is `POSTGRES__FEATURE_FLAGS__DATABASE`. The FastAPI app file is the documented home of that key. The root `.env` keeps the same key as the Alembic and Compose fallback.
 
 ## Table of Contents
 

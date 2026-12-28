@@ -1,4 +1,4 @@
-"""Delete an installed app from the tree, the workspace, and the env example."""
+"""Delete an installed app from the tree and the workspace."""
 
 import argparse
 from collections.abc import Sequence
@@ -22,7 +22,7 @@ def main(
     """
     parser = argparse.ArgumentParser(
         prog="delete_app.py",
-        description="Delete an app from the tree, the workspace, and the env example.",
+        description="Delete an app from the tree and the workspace.",
     )
     parser.add_argument("name")
     args = parser.parse_args(argv)

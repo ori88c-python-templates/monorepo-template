@@ -26,8 +26,11 @@ services:
     build:
       context: ./python
       dockerfile: apps/orders_api/Dockerfile
+    env_file:
+      - .env
+      - python/apps/orders_api/.env
     environment:
-      ORDERS_API__SERVER__PORT: "8081"
+      SERVER__PORT: "8081"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -40,25 +43,40 @@ services:
 
 
 def _noop(python_dir: Path) -> None:
+    """Skip uv while still proving the command reached the lock step."""
     assert python_dir.name == "python"
 
 
-def test_leftover_lines_cover_dockerfile_prefix_and_service_tokens() -> None:
+def test_leftover_lines_cover_dockerfile_env_file_and_service_tokens() -> None:
     """Each way Compose can name an app is reported, by line number."""
     lines = compose_leftover_lines(_COMPOSE_WITH_SERVICE, _ORDERS)
 
-    assert lines == [9, 12, 15, 17, 24]
+    assert lines == [9, 12, 15, 18, 27]
+
+
+def test_image_layout_env_file_path_is_a_leftover() -> None:
+    """An image-style ``apps/<name>/.env`` line still names the deleted app."""
+    text = "    env_file:\n      - apps/orders_api/.env\n"
+
+    assert compose_leftover_lines(text, _ORDERS) == [2]
+
+
+def test_a_path_that_only_ends_with_apps_name_is_not_a_leftover() -> None:
+    """``fooapps/orders_api`` is not the ``apps/orders_api`` directory."""
+    text = "      dockerfile: fooapps/orders_api/Dockerfile\n"
+
+    assert compose_leftover_lines(text, _ORDERS) == []
 
 
 def test_a_longer_name_that_contains_the_app_is_not_a_leftover() -> None:
-    """``orders_api_v2`` and ``ORDERS_API_V2__`` belong to another app."""
+    """``orders_api_v2`` belongs to another app."""
     text = (
         "services:\n"
         "  orders-api-v2:\n"
         "    build:\n"
         "      dockerfile: apps/orders_api_v2/Dockerfile\n"
         "    environment:\n"
-        '      ORDERS_API_V2__SERVER__PORT: "8082"\n'
+        '      SERVER__PORT: "8082"\n'
     )
 
     assert compose_leftover_lines(text, _ORDERS) == []
@@ -91,7 +109,7 @@ def test_delete_appends_the_report_only_when_compose_still_names_the_app(
 
     assert message.splitlines() == [
         "Deleted app 'orders_api'.",
-        "compose.yaml still references 'orders_api' on lines 9, 12, 15, 17, 24. "
+        "compose.yaml still references 'orders_api' on lines 9, 12, 15, 18, 27. "
         "Remove the service as the scaffold skill describes.",
     ]
     assert read_text(paths.compose_file) == _COMPOSE_WITH_SERVICE

@@ -34,7 +34,7 @@ def test_add_rejects_a_duplicate_directory(
 
 
 def test_add_rejects_an_invalid_name(tmp_path: Path) -> None:
-    """Hyphens cannot be env prefixes."""
+    """Hyphens cannot name an installed app directory."""
     with pytest.raises(ScaffoldError, match="app name"):
         add_app(bare_repo(tmp_path), "fastapi", "orders-api", sync=_refuse)
 

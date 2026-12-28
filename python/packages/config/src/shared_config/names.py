@@ -7,10 +7,11 @@ _IDENTIFIER: Final = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
 def validate_app_name(app_name: str) -> str:
-    """Return ``app_name`` when it can be an env prefix.
+    """Return ``app_name`` when it can name an installed app directory.
 
-    The directory ``billing_api`` becomes the prefix ``BILLING_API``. Hyphens and
-    uppercase letters are rejected so two directories cannot collapse to one prefix.
+    The directory ``billing_api`` is also the env-file directory: ``python/apps``
+    in a checkout and ``apps`` in an image. Hyphens and uppercase letters are
+    rejected so two directories cannot collapse to one path.
 
     Args:
         app_name: Directory name of a Python app.
@@ -45,6 +46,15 @@ def validate_logical_database_key(logical_key: str) -> str:
 
 
 def _require_identifier(value: str, *, kind: str) -> None:
+    """Reject ``value`` when it is not a lowercase identifier.
+
+    Args:
+        value: Candidate name.
+        kind: Noun used in the error, such as ``app name``.
+
+    Raises:
+        ValueError: If ``value`` does not match the identifier pattern.
+    """
     if _IDENTIFIER.fullmatch(value) is None:
         message = f"{kind} {value!r} must match {_IDENTIFIER.pattern}"
         raise ValueError(message)

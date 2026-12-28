@@ -22,7 +22,7 @@ The package holds the ORM models and the migration history from the start, inclu
 
 One migration history and one `alembic_version` table per physical database.
 
-Uncomment or add `POSTGRES__<KEY>__DATABASE` in `.env.example` in the same change. Commented inventory lines stay commented until that package exists.
+Add `POSTGRES__<KEY>__DATABASE` to the consuming app `.env.example` in the same change. Keep the same key in the root `.env.example` as the Alembic and Compose fallback. Commented inventory lines stay commented until that package exists.
 
 ## Migrate service
 
@@ -43,4 +43,4 @@ COPY packages/<logical_key>_db/alembic.ini /app/packages/<logical_key>_db/alembi
 COPY packages/<logical_key>_db/alembic /app/packages/<logical_key>_db/alembic
 ```
 
-Those copies happen in the runtime stage. `python/.dockerignore` must not exclude them. An app that uses the database sets `POSTGRES__HOST=postgres` and waits until that migrate service has completed.
+Those copies happen in the runtime stage. `python/.dockerignore` must not exclude them. A migrate service uses `env_file: .env` only. An app that uses the database sets `POSTGRES__HOST=postgres`, lists `env_file: [.env, python/apps/<app>/.env]`, and waits until that migrate service has completed.

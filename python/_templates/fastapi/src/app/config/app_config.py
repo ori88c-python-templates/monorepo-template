@@ -26,8 +26,8 @@ from shared_config import (
 class AppConfig(BaseModel):
     """One process's settings, composed from shared loaders.
 
-    This is not a ``BaseSettings`` root. Unprefixed ``REDIS__*`` and
-    ``BILLING_API__SERVER__*`` cannot share one settings tree.
+    This is not a ``BaseSettings`` root. Shared loaders merge the root env file,
+    this app's env file, and the process environment.
 
     Attributes:
         ENV: The deployment environment.
@@ -49,7 +49,10 @@ class AppConfig(BaseModel):
 
 
 def load_app_config() -> AppConfig:
-    """Load this app's settings from the repo-root env file and the process environment.
+    """Load this app's settings from the layered env files and the process environment.
+
+    Discovery reads the root ``.env`` and this app's ``.env`` from disk. The process
+    environment wins over every file.
 
     Returns:
         Validated settings. Production rules that span models have already run.
@@ -60,13 +63,13 @@ def load_app_config() -> AppConfig:
         FileNotFoundError: If repo-root discovery fails.
     """
     config = AppConfig(
-        ENV=load_environment(),
+        ENV=load_environment(app_name=APP_NAME),
         server=create_server_config(APP_NAME),
         logger=create_logger_config(APP_NAME),
-        redis=load_redis_config(),
-        postgres=create_postgres_config(FEATURE_FLAGS_LOGICAL_KEY),
-        feature_flag=load_feature_flag_config(),
-        prometheus=load_prometheus_config(),
+        redis=load_redis_config(app_name=APP_NAME),
+        postgres=create_postgres_config(FEATURE_FLAGS_LOGICAL_KEY, app_name=APP_NAME),
+        feature_flag=load_feature_flag_config(app_name=APP_NAME),
+        prometheus=load_prometheus_config(app_name=APP_NAME),
     )
     validate_logger_for_environment(config.ENV, config.logger, app_name=APP_NAME)
     validate_postgres_for_environment(config.ENV, config.postgres)

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Final
 
 from helpers.dockerfiles import set_image_command, set_published_port, use_apps_copy
+from helpers.env_example import set_app_env_port
 from helpers.errors import ScaffoldError
 from helpers.names import FASTAPI, FASTMCP, TASK_RUNNER, AppIdentity, replace_identity
 from helpers.paths import RepoPaths, ignore_skipped, iter_files, read_text, write_text
@@ -25,6 +26,9 @@ def install_template(paths: RepoPaths, identity: AppIdentity) -> None:
     """
     destination = paths.app_dir(identity.name)
     shutil.copytree(paths.template_dir(identity.category), destination, ignore=ignore_skipped)
+    if not (destination / ".env.example").is_file():
+        message = f"Template {identity.category} has no .env.example."
+        raise ScaffoldError(message)
     proof = _proof_identity(destination, identity.category)
     _rewrite_tree(
         destination, lambda path, text: _added_text(path, text, destination, proof, identity)
@@ -63,6 +67,8 @@ def _added_text(
         text = set_image_command(text, identity.distribution_name)
         if proof.port is not None and identity.port is not None:
             text = set_published_port(text, proof.port, identity.port)
+    if path == app_dir / ".env.example" and identity.port is not None:
+        text = set_app_env_port(text, identity.port)
     if path == app_dir / "README.md":
         text = _rewrite_readme_opening(text, identity)
     if path == app_dir / "src" / "app" / "__init__.py":

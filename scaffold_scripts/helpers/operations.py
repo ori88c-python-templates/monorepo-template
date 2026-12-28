@@ -4,7 +4,6 @@ import shutil
 
 from helpers.compose_leftovers import compose_leftover_lines, leftover_report
 from helpers.copy_template import install_template, rename_installed_tree
-from helpers.env_example import add_app_env, remove_app_env, rename_app_env
 from helpers.errors import ScaffoldError, already_exists_message, missing_message
 from helpers.names import (
     TASK_RUNNER,
@@ -31,9 +30,12 @@ def add_app(
     """Copy a template and register the new app.
 
     The command checks the name and the destination before it writes. The
-    published port is one above the highest ``<APP>__SERVER__PORT`` in
-    ``.env.example`` and ``compose.yaml``, and at least 8081. ``compose.yaml``
-    is only read. The caller updates it after this command succeeds.
+    published port is one above the highest of: active ``SERVER__PORT`` in
+    installed app ``.env.example`` files, active ``SERVER__PORT`` in
+    ``compose.yaml``, and published ``127.0.0.1:<port>:<port>`` mappings in
+    ``compose.yaml``, and at least 8081. Commented lines do not count.
+    ``compose.yaml`` is only read. The caller updates it after this command
+    succeeds.
 
     After the lock step, the new app's import blocks are re-sorted, because
     the blueprint was sorted for the package name ``app``. ``sync`` and
@@ -55,21 +57,18 @@ def add_app(
     if not template.is_dir():
         message = f"Category {category!r} has no template at python/_templates/{category}."
         raise ScaffoldError(message)
-    env_text = read_text(paths.env_example)
     compose_text = read_text(paths.compose_file)
     workspace_original = read_text(paths.workspace_pyproject)
-    port = None if category == TASK_RUNNER else next_app_port(env_text, compose_text)
+    port = None if category == TASK_RUNNER else next_app_port(*_port_texts(paths), compose_text)
     identity = AppIdentity(name=name, category=category, port=port)
     workspace_text = add_workspace_app(workspace_original, identity)
-    env_updated = add_app_env(env_text, identity)
     paths.apps_dir.mkdir(parents=True, exist_ok=True)
     try:
         install_template(paths, identity)
         write_text(paths.workspace_pyproject, workspace_text)
-        write_text(paths.env_example, env_updated)
     except Exception:
         shutil.rmtree(paths.app_dir(name), ignore_errors=True)
-        _restore(paths, workspace_original, env_text)
+        _restore(paths, workspace_original)
         raise
     _sync_and_sort(paths, name, sync, sort)
     if identity.port is None:
@@ -98,10 +97,13 @@ def rename_app(
         raise ScaffoldError(missing_message(source_name))
     if paths.app_dir(target_name).exists():
         raise ScaffoldError(already_exists_message(target_name))
-    env_text = read_text(paths.env_example)
     workspace_original = read_text(paths.workspace_pyproject)
     category = category_from_pyproject(read_text(source_dir / "pyproject.toml"))
-    port = None if category == TASK_RUNNER else require_port(env_text, source_name)
+    env_example = source_dir / ".env.example"
+    if category != TASK_RUNNER and not env_example.is_file():
+        message = f"App '{source_name}' has no .env.example."
+        raise ScaffoldError(message)
+    port = None if category == TASK_RUNNER else require_port(read_text(env_example), source_name)
     source = AppIdentity(
         name=source_name,
         category=category,
@@ -109,22 +111,20 @@ def rename_app(
     )
     target = AppIdentity(name=target_name, category=source.category, port=source.port)
     workspace_text = rename_workspace_app(workspace_original, source, target)
-    env_updated = rename_app_env(env_text, source, target)
     rename_installed_tree(source_dir, source, target)
     try:
         write_text(paths.workspace_pyproject, workspace_text)
-        write_text(paths.env_example, env_updated)
     except Exception:
         if paths.app_dir(target_name).is_dir():
             rename_installed_tree(paths.app_dir(target_name), target, source)
-        _restore(paths, workspace_original, env_text)
+        _restore(paths, workspace_original)
         raise
     _sync_and_sort(paths, target_name, sync, sort)
     return f"Renamed '{source_name}' to '{target_name}'."
 
 
 def delete_app(paths: RepoPaths, name: str, *, sync: Sync | None = None) -> str:
-    """Delete an app directory and its workspace and env lines.
+    """Delete an app directory and its workspace registration.
 
     ``compose.yaml`` is left as it is. The caller removes the app service,
     and a migrate service only when no remaining app uses that database.
@@ -148,15 +148,12 @@ def delete_app(paths: RepoPaths, name: str, *, sync: Sync | None = None) -> str:
         port=None,
     )
     workspace_original = read_text(paths.workspace_pyproject)
-    env_text = read_text(paths.env_example)
     workspace_text = remove_workspace_app(workspace_original, identity)
-    env_updated = remove_app_env(env_text, identity)
     try:
         write_text(paths.workspace_pyproject, workspace_text)
-        write_text(paths.env_example, env_updated)
         shutil.rmtree(app_dir)
     except Exception:
-        _restore(paths, workspace_original, env_text)
+        _restore(paths, workspace_original)
         raise
     run_sync(paths.python_dir, sync)
     report = f"Deleted app '{name}'."
@@ -166,10 +163,22 @@ def delete_app(paths: RepoPaths, name: str, *, sync: Sync | None = None) -> str:
     return report
 
 
-def _restore(paths: RepoPaths, workspace: str, env: str) -> None:
-    """Put the workspace and env example back after a failed command."""
+def _port_texts(paths: RepoPaths) -> tuple[str, ...]:
+    """Return every installed app ``.env.example`` text."""
+    if not paths.apps_dir.is_dir():
+        return ()
+    texts: list[str] = []
+    children = sorted(paths.apps_dir.iterdir())
+    for child in children:
+        example = child / ".env.example"
+        if example.is_file():
+            texts.append(read_text(example))
+    return tuple(texts)
+
+
+def _restore(paths: RepoPaths, workspace: str) -> None:
+    """Put the workspace registration back after a failed command."""
     write_text(paths.workspace_pyproject, workspace)
-    write_text(paths.env_example, env)
 
 
 def _sync_and_sort(paths: RepoPaths, name: str, sync: Sync | None, sort: Sort | None) -> None:

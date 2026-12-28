@@ -5,7 +5,7 @@ from urllib.parse import quote
 
 from pydantic import BaseModel, Field, RedisDsn, SecretStr
 
-from shared_config.loading import USE_ROOT_ENV, UseRootEnv, load_model
+from shared_config.loading import DISCOVER_ENV_FILES, DiscoverEnvFiles, load_model
 
 
 class RedisConfig(BaseModel):
@@ -64,18 +64,29 @@ class RedisConfig(BaseModel):
         )
 
 
-def load_redis_config(*, env_file: Path | UseRootEnv | None = USE_ROOT_ENV) -> RedisConfig:
-    """Load ``REDIS__*`` from the process environment and an env file.
+def load_redis_config(
+    *,
+    app_name: str | None = None,
+    env_file: Path | DiscoverEnvFiles | None = DISCOVER_ENV_FILES,
+) -> RedisConfig:
+    """Load ``REDIS__*`` from the process environment and env files.
+
+    Discovery reads the chosen env files from disk.
 
     Args:
-        env_file: File to read after the process environment. Omit it to use the
-            repo-root ``.env`` when that file exists. Pass ``None`` to ignore files.
+        app_name: App directory name when an app process may override the shared
+            Redis block. Omit it for a caller that should read only the root file.
+        env_file: Files to merge under the process environment. Omit it to discover
+            the root ``.env`` and, when ``app_name`` is set, the app ``.env``. Pass
+            ``None`` to ignore files. Pass a path to read that file only. The
+            process environment wins over every file.
 
     Returns:
         Validated Redis settings.
 
     Raises:
+        ValueError: If ``app_name`` is not a lowercase identifier.
         ValidationError: If a required setting is missing or a value is invalid.
         FileNotFoundError: If ``env_file`` cannot be resolved.
     """
-    return load_model(RedisConfig, env_prefix="REDIS__", env_file=env_file)
+    return load_model(RedisConfig, env_prefix="REDIS__", env_file=env_file, app_name=app_name)

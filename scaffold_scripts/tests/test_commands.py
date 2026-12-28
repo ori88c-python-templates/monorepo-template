@@ -17,8 +17,15 @@ def _noop(python_dir: Path) -> None:
 
 
 def _expected_port(paths: RepoPaths) -> int:
-    """Return the port the next HTTP app gets from the copied env and Compose files."""
-    return next_app_port(read_text(paths.env_example), read_text(paths.compose_file))
+    """Return the port the next HTTP app gets from installed env examples and Compose."""
+    texts = [read_text(paths.compose_file)]
+    if paths.apps_dir.is_dir():
+        children = sorted(paths.apps_dir.iterdir())
+        for child in children:
+            example = child / ".env.example"
+            if example.is_file():
+                texts.append(read_text(example))
+    return next_app_port(*texts)
 
 
 def test_fastapi_add_rewrites_the_template_and_delete_restores_registration(tmp_path: Path) -> None:
@@ -62,9 +69,12 @@ def test_fastapi_add_rewrites_the_template_and_delete_restores_registration(tmp_
     assert '"apps/orders_api"' in workspace
     assert 'root = "apps/orders_api"' in workspace
     assert read_text(paths.compose_file) == before["compose"]
-    env = read_text(paths.env_example)
-    assert f"ORDERS_API__SERVER__PORT={port}\n" in env
-    assert "ORDERS_API__MCP__" not in env
+    env = read_text(app / ".env.example")
+    assert f"SERVER__PORT={port}\n" in env
+    assert "MCP__" not in env
+    assert "POSTGRES__FEATURE_FLAGS__DATABASE=feature_flags\n" in env
+    assert "# FEATURE_FLAG__CACHE_TTL_SECONDS=300\n" in env
+    assert read_text(paths.env_example) == before["env"]
 
     assert delete_app(paths, "orders_api", sync=_noop) == "Deleted app 'orders_api'."
     assert not app.exists()
@@ -80,10 +90,10 @@ def test_fastmcp_add_records_mcp_comments_and_leaves_compose(tmp_path: Path) -> 
     add_app(paths, "fastmcp", "shop_mcp", sync=_noop)
 
     assert read_text(paths.compose_file) == before
-    env = read_text(paths.env_example)
-    assert f"SHOP_MCP__SERVER__PORT={port}\n" in env
-    assert "# SHOP_MCP__MCP__PATH=/mcp\n" in env
-    assert "# SHOP_MCP__MCP__ENABLE_SSE_STREAM_RESPONSE=true\n" in env
+    env = read_text(paths.app_dir("shop_mcp") / ".env.example")
+    assert f"SERVER__PORT={port}\n" in env
+    assert "# MCP__PATH=/mcp\n" in env
+    assert "# MCP__ENABLE_SSE_STREAM_RESPONSE=true\n" in env
     consts = read_text(paths.app_dir("shop_mcp") / "src" / "shop_mcp" / "config" / "app_consts.py")
     assert 'APP_NAME: Final = "shop_mcp"' in consts
     assert "notes_mcp" not in consts
@@ -95,6 +105,7 @@ def test_rename_keeps_the_assigned_port(tmp_path: Path) -> None:
     """Rename moves the tree and the registration without choosing a new port."""
     paths = copied_repo(tmp_path)
     port = _expected_port(paths)
+    root_env = read_text(paths.env_example)
     add_app(paths, "fastapi", "orders_api", sync=_noop)
     compose = read_text(paths.compose_file)
 
@@ -105,8 +116,8 @@ def test_rename_keeps_the_assigned_port(tmp_path: Path) -> None:
     app = paths.app_dir("other_api")
     consts = read_text(app / "src" / "other_api" / "config" / "app_consts.py")
     assert 'APP_NAME: Final = "other_api"' in consts
-    assert "ORDERS_API__SERVER__PORT" not in read_text(paths.env_example)
-    assert f"OTHER_API__SERVER__PORT={port}\n" in read_text(paths.env_example)
+    assert f"SERVER__PORT={port}\n" in read_text(app / ".env.example")
+    assert read_text(paths.env_example) == root_env
     assert read_text(paths.compose_file) == compose
     workspace = read_text(paths.workspace_pyproject)
     assert "orders_api" not in workspace
@@ -133,27 +144,25 @@ def test_task_runner_add_assigns_no_port_and_rename_keeps_that(tmp_path: Path) -
     assert "EXPOSE " not in dockerfile
     assert "--package nightly-export" in dockerfile
     assert 'CMD ["nightly-export"]' in dockerfile
-    env = read_text(paths.env_example)
-    assert "NIGHTLY_EXPORT__SERVER__PORT" not in env
-    assert "# NIGHTLY_EXPORT__GITHUB__ORG_URL=https://github.com/microsoft\n" in env
+    env = read_text(app / ".env.example")
+    assert "SERVER__PORT" not in env
+    assert "# GITHUB__ORG_URL=https://github.com/microsoft\n" in env
     assert not (app / "LICENSE").exists()
     assert read_text(paths.compose_file) == before["compose"]
+    assert read_text(paths.env_example) == before["env"]
     invariants = read_text(
         app / "tests" / "unit" / "config" / "app_config" / "test_production_invariants.py"
     )
-    assert r"\nNIGHTLY_EXPORT__LOGGER__MIN_LOG_LEVEL=debug" in invariants
-    assert "GITHUB_REPORT__LOGGER" not in invariants
-    _assert_tokens_absent(app, ("GITHUB_REPORT__LOGGER__", "GITHUB_REPORT__GITHUB__"))
+    assert r"\nLOGGER__MIN_LOG_LEVEL=debug" in invariants
     _assert_symbols_absent(app, ("github_report", "github-report"))
 
     rename_app(paths, "nightly_export", "morning_export", sync=_noop)
-    renamed_env = read_text(paths.env_example)
-    assert "NIGHTLY_EXPORT__" not in renamed_env
-    assert "MORNING_EXPORT__SERVER__PORT" not in renamed_env
-    assert "# MORNING_EXPORT__GITHUB__REPOS_LIMIT=4\n" in renamed_env
+    renamed_env = read_text(paths.app_dir("morning_export") / ".env.example")
+    assert "SERVER__PORT" not in renamed_env
+    assert "# GITHUB__REPOS_LIMIT=4\n" in renamed_env
 
     add_app(paths, "fastapi", "orders_api", sync=_noop)
-    assert f"ORDERS_API__SERVER__PORT={port}\n" in read_text(paths.env_example)
+    assert f"SERVER__PORT={port}\n" in read_text(paths.app_dir("orders_api") / ".env.example")
 
     assert delete_app(paths, "morning_export", sync=_noop) == "Deleted app 'morning_export'."
     assert delete_app(paths, "orders_api", sync=_noop) == "Deleted app 'orders_api'."
@@ -170,14 +179,15 @@ def test_add_port_is_above_the_highest_compose_port(tmp_path: Path) -> None:
         + "\n  legacy-api:\n"
         + "    image: legacy-api\n"
         + "    environment:\n"
-        + f'      LEGACY_API__SERVER__PORT: "{reserved}"\n',
+        + f'      SERVER__PORT: "{reserved}"\n',
     )
     compose = read_text(paths.compose_file)
 
     message = add_app(paths, "fastmcp", "shop_mcp", sync=_noop)
 
     assert message == f"Added fastmcp app 'shop_mcp' on port {reserved + 1}."
-    assert f"SHOP_MCP__SERVER__PORT={reserved + 1}\n" in read_text(paths.env_example)
+    shop_env = read_text(paths.app_dir("shop_mcp") / ".env.example")
+    assert f"SERVER__PORT={reserved + 1}\n" in shop_env
     assert read_text(paths.compose_file) == compose
 
 
@@ -204,17 +214,11 @@ def test_imports_are_sorted_after_the_lock_step_for_the_installed_app(tmp_path: 
     ]
 
 
-def test_first_apps_in_an_empty_workspace_use_the_section_headers(tmp_path: Path) -> None:
-    """With no app line yet, the port and MCP comments go under their section headers."""
+def test_first_apps_in_an_empty_workspace_start_at_8081(tmp_path: Path) -> None:
+    """With no installed app yet, the first HTTP app takes 8081 and the next 8082."""
     paths = copied_repo(tmp_path)
-    env = read_text(paths.env_example)
-    env = "".join(
-        line
-        for line in env.splitlines(keepends=True)
-        if "__SERVER__PORT=" not in line and "__MCP__" not in line and "__GITHUB" not in line
-    )
-    write_text(paths.env_example, env)
     write_text(paths.compose_file, "name: test\nservices:\n")
+    root_env = read_text(paths.env_example)
 
     first = add_app(paths, "fastapi", "orders_api", sync=_noop)
     second = add_app(paths, "fastmcp", "shop_mcp", sync=_noop)
@@ -223,15 +227,12 @@ def test_first_apps_in_an_empty_workspace_use_the_section_headers(tmp_path: Path
     assert first == "Added fastapi app 'orders_api' on port 8081."
     assert second == "Added fastmcp app 'shop_mcp' on port 8082."
     assert third == "Added task_runner app 'nightly_export'."
-    updated = read_text(paths.env_example)
-    server = updated.index("# --- Server (per app)")
-    mcp = updated.index("# --- MCP (per app)")
-    redis = updated.index("# --- Redis")
-    orders_port = updated.index("ORDERS_API__SERVER__PORT=8081\n")
-    assert server < orders_port < mcp
-    assert orders_port < updated.index("SHOP_MCP__SERVER__PORT")
-    assert mcp < updated.index("# SHOP_MCP__MCP__PATH=/mcp\n") < redis
-    assert "# NIGHTLY_EXPORT__GITHUB__ORG_URL=https://github.com/microsoft\n" in updated
+    assert "SERVER__PORT=8081\n" in read_text(paths.app_dir("orders_api") / ".env.example")
+    assert "SERVER__PORT=8082\n" in read_text(paths.app_dir("shop_mcp") / ".env.example")
+    assert "# MCP__PATH=/mcp\n" in read_text(paths.app_dir("shop_mcp") / ".env.example")
+    nightly = read_text(paths.app_dir("nightly_export") / ".env.example")
+    assert "# GITHUB__ORG_URL=https://github.com/microsoft\n" in nightly
+    assert read_text(paths.env_example) == root_env
 
 
 def _assert_tokens_absent(app: Path, tokens: tuple[str, ...]) -> None:
@@ -253,7 +254,8 @@ def _text_files(app: Path) -> list[tuple[Path, str]]:
     for path in app.rglob("*"):
         if not path.is_file():
             continue
-        if path.suffix not in _TEXT and path.name != "Dockerfile":
+        is_known_text = path.suffix in _TEXT or path.name in {"Dockerfile", ".env.example"}
+        if not is_known_text:
             continue
         found.append((path, read_text(path)))
     return found

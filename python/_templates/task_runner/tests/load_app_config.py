@@ -9,8 +9,8 @@ from app.config import load_app_config as _load_app_config
 def load_app_config(env_file: Path | None = None) -> AppConfig:
     """Load configuration from the process environment and ``env_file`` only.
 
-    A developer's repo-root ``.env`` must neither change what a test sees nor fail it
-    when the test passes a file. Pass ``None`` to read no file at all. The process
+    A developer's root or app ``.env`` must neither change what a test sees nor fail
+    it when the test passes a file. Pass ``None`` to read no file at all. The process
     environment still applies, exactly as in production.
 
     Args:

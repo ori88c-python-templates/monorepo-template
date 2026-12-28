@@ -1,4 +1,4 @@
-"""MCP path rules and the per-app MCP__ block."""
+"""MCP path rules and the MCP__ block."""
 
 from pathlib import Path
 
@@ -31,30 +31,21 @@ def test_path_must_be_an_absolute_product_path(path: str) -> None:
         McpConfig(PATH=path)
 
 
-def test_loader_is_prefixed_per_app(tmp_path: Path) -> None:
-    """Two apps can expose different paths from one env file."""
+def test_loader_reads_the_unprefixed_mcp_block(tmp_path: Path) -> None:
+    """MCP__PATH and MCP__ENABLE_SSE_STREAM_RESPONSE fill the model."""
     env_file = tmp_path / ".env"
     env_file.write_text(
-        "\n".join(
-            [
-                "BILLING_API__MCP__PATH=/billing",
-                "BILLING_API__MCP__ENABLE_SSE_STREAM_RESPONSE=false",
-                "PEOPLE_API__MCP__PATH=/people",
-            ]
-        ),
+        "MCP__PATH=/billing\nMCP__ENABLE_SSE_STREAM_RESPONSE=false\n",
         encoding="utf-8",
     )
-    billing = create_mcp_config("billing_api", env_file=env_file)
-    people = create_mcp_config("people_api", env_file=env_file)
-    assert billing.PATH == "/billing"
-    assert billing.ENABLE_SSE_STREAM_RESPONSE is False
-    assert people.PATH == "/people"
-    assert people.ENABLE_SSE_STREAM_RESPONSE is True
+    loaded = create_mcp_config("billing_api", env_file=env_file)
+    assert loaded.PATH == "/billing"
+    assert loaded.ENABLE_SSE_STREAM_RESPONSE is False
 
 
 def test_loader_rejects_an_infrastructure_path(tmp_path: Path) -> None:
-    """A prefixed PATH still cannot take /metrics."""
+    """PATH still cannot take /metrics."""
     env_file = tmp_path / ".env"
-    env_file.write_text(f"BILLING_API__MCP__PATH={METRICS_ENDPOINT}\n", encoding="utf-8")
+    env_file.write_text(f"MCP__PATH={METRICS_ENDPOINT}\n", encoding="utf-8")
     with pytest.raises(ValidationError):
         create_mcp_config("billing_api", env_file=env_file)

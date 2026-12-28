@@ -15,14 +15,14 @@ from shared_config import (
     load_github_client_config,
     validate_logger_for_environment,
 )
-from shared_config.loading import USE_ROOT_ENV, UseRootEnv
+from shared_config.loading import DISCOVER_ENV_FILES, DiscoverEnvFiles
 
 
 class AppConfig(BaseModel):
     """One process's settings, composed from shared loaders.
 
-    This is not a ``BaseSettings`` root. Unprefixed ``ENV`` and
-    ``GITHUB_REPORT__GITHUB__*`` cannot share one settings tree.
+    This is not a ``BaseSettings`` root. Shared loaders merge the root env file,
+    this app's env file, and the process environment.
 
     Attributes:
         ENV: The deployment environment.
@@ -39,13 +39,17 @@ class AppConfig(BaseModel):
 
 def load_app_config(
     *,
-    env_file: Path | UseRootEnv | None = USE_ROOT_ENV,
+    env_file: Path | DiscoverEnvFiles | None = DISCOVER_ENV_FILES,
 ) -> AppConfig:
-    """Load this app's settings from the repo-root env file and the process environment.
+    """Load this app's settings from the layered env files and the process environment.
+
+    Discovery reads the root ``.env`` and this app's ``.env`` from disk.
 
     Args:
-        env_file: File to read after the process environment. Omit it to use the
-            repo-root ``.env`` when that file exists. Pass ``None`` to ignore files.
+        env_file: Files to merge under the process environment. Omit it to discover
+            the root ``.env`` and this app's ``.env`` when those files exist. Pass
+            ``None`` to ignore files. Pass a path to read that file only. The
+            process environment wins over every file.
 
     Returns:
         Validated settings. The production logging rule has already run.
@@ -56,7 +60,7 @@ def load_app_config(
         FileNotFoundError: If repo-root discovery fails.
     """
     config = AppConfig(
-        ENV=load_environment(env_file=env_file),
+        ENV=load_environment(app_name=APP_NAME, env_file=env_file),
         logger=create_logger_config(APP_NAME, env_file=env_file),
         github=load_github_client_config(APP_NAME, env_file=env_file),
         github_report=load_github_report_config(APP_NAME, env_file=env_file),

@@ -25,7 +25,7 @@ GitHub client and the adapter that turns a search page into records. Distributio
 
 ## Env names
 
-`load_github_client_config("github_report")` in `shared_config` reads `GITHUB_REPORT__GITHUB__*`:
+`load_github_client_config("github_report")` in `shared_config` reads `GITHUB__*` from that app's env file:
 
 - `ORG_URL` (default `https://github.com/microsoft`)
 - `REPOS_LIMIT` (default `4`, from 1 to 100)

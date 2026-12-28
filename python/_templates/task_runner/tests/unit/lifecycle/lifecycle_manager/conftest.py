@@ -29,7 +29,7 @@ def lifecycle_manager(sink: BytesIO, tmp_path: Path) -> LifecycleManager:
     env_file = tmp_path / "settings.env"
     output_dir = tmp_path.as_posix()
     env_file.write_text(
-        f"GITHUB_REPORT__GITHUB_REPORT__OUTPUT_DIR_PATH={output_dir}\n",
+        f"GITHUB_REPORT__OUTPUT_DIR_PATH={output_dir}\n",
         encoding="utf-8",
     )
     return LifecycleManager(

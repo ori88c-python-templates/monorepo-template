@@ -18,22 +18,13 @@ def test_uvicorn_access_logs_can_be_disabled() -> None:
     assert config.ENABLE_UVICORN_ACCESS_LOGS is False
 
 
-def test_two_apps_can_log_at_different_levels(tmp_path: Path) -> None:
-    """One shared env file still lets one app run at debug and another at warning."""
+def test_logger_block_fills_the_model(tmp_path: Path) -> None:
+    """LOGGER__* lands on the logger model without an app prefix."""
     env_file = tmp_path / ".env"
     env_file.write_text(
-        "\n".join(
-            [
-                "BILLING_API__LOGGER__MIN_LOG_LEVEL=debug",
-                "BILLING_API__LOGGER__ENABLE_UVICORN_ACCESS_LOGS=false",
-                "PEOPLE_API__LOGGER__MIN_LOG_LEVEL=warning",
-            ]
-        ),
+        "LOGGER__MIN_LOG_LEVEL=debug\nLOGGER__ENABLE_UVICORN_ACCESS_LOGS=false\n",
         encoding="utf-8",
     )
     billing = create_logger_config("billing_api", env_file=env_file)
-    people = create_logger_config("people_api", env_file=env_file)
     assert billing.MIN_LOG_LEVEL is LogLevel.DEBUG
     assert billing.ENABLE_UVICORN_ACCESS_LOGS is False
-    assert people.MIN_LOG_LEVEL is LogLevel.WARNING
-    assert people.ENABLE_UVICORN_ACCESS_LOGS is True

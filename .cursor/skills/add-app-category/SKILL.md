@@ -18,7 +18,8 @@ Start from the closest existing blueprint. `fastapi` for an HTTP server with a d
 `add_app.py` copies the directory, then rewrites it. These are the parts it reads, so they must be present:
 
 - The import package is `src/app`. The installed copy is renamed to the app name. Imports inside the tree are `from app.…` and `import app`.
-- `src/app/config/app_consts.py` has `APP_NAME: Final = "<proof_name>"`. That proof name is the identity the blueprint speaks as (`^[a-z][a-z0-9_]*$`). Every occurrence of it, its hyphenated form, and its upper-case env prefix is replaced on install. Pick a name that does not collide with a real word in the tree.
+- `src/app/config/app_consts.py` has `APP_NAME: Final = "<proof_name>"`. That proof name is the identity the blueprint speaks as (`^[a-z][a-z0-9_]*$`). Every occurrence of it and its hyphenated form is replaced on install. Pick a name that does not collide with a real word in the tree.
+- `.env.example` holds that category's app-specific settings, without an app-name prefix. An HTTP category includes `SERVER__PORT`.
 - `src/app/lifecycle/process_identity.py` holds that category's `ProcessIdentity` subclass. The ABC in `shared_log_manager` stamps `env`, `instance`, and `app.version`. The subclass adds the extra keys that category logs, such as `app`, or `dag_id` and `airflow_task`. `LifecycleManager` builds that subclass and passes it to `LogManager`.
 - `pyproject.toml` has `[tool.monorepo] type = "<category>"`, `[project.scripts]` with one entry `app = "app.main:main"`, `[tool.uv.build-backend] module-name = "app"`, and shared packages as `{ path = "../../packages/<dir>" }` sources. Install turns those into `{ workspace = true }`.
 - `[tool.importlinter]` has `root_package = "app"`, one `layers` contract with `exhaustive = true` and `containers = ["app"]` that names every top-level package under `src/app`, and one `forbidden` contract that keeps the framework out of `app.services` and `app.config`. Install rewrites `app` to the new import name. Shared packages have no contract.
@@ -35,8 +36,8 @@ Do not add `LICENSE`, `.dockerignore`, `.pre-commit-config.yaml`, or `.gitignore
 - `scaffold_scripts/add_app.py`: add the category to the argparse `choices` and the description.
 - `scaffold_scripts/helpers/copy_template.py`: add the display name to `_LABEL_BY_CATEGORY`. When the category has no server port, make `_proof_identity` return `port=None` for it, as it does for `TASK_RUNNER`.
 - `scaffold_scripts/helpers/operations.py`: the two `category == TASK_RUNNER` checks decide whether a port is assigned. A second no-port category turns them into a membership test on a frozen set.
-- `scaffold_scripts/helpers/env_example.py`: only when the category needs its own `.env.example` lines. An HTTP category already gets `<PREFIX>__SERVER__PORT`. A FastMCP-like category gets the MCP comments. A new comment block needs its own section header in `.env.example` and a branch here.
-- Tests: one add, rename, and delete round trip in `scaffold_scripts/tests/test_commands.py`, and the env lines in `test_env_example.py`.
+- `scaffold_scripts/helpers/env_example.py`: HTTP install writes the assigned `SERVER__PORT` into the copied app `.env.example`. A new category that has no server port does not need a change here.
+- Tests: one add, rename, and delete round trip in `scaffold_scripts/tests/test_commands.py`, and the port rewrite in `test_env_example.py`.
 
 Then list the category in the Commands and Ports sections of `.cursor/skills/scaffold-scripts/SKILL.md` and in the root `README.md`.
 

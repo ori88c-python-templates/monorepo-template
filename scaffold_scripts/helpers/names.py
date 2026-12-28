@@ -2,7 +2,7 @@
 
 import re
 from dataclasses import dataclass
-from typing import Final, NamedTuple
+from typing import Final
 
 from shared_config import validate_app_name
 
@@ -17,7 +17,10 @@ MINIMUM_PORT: Final = 8081
 _SYMBOL: Final = r"A-Za-z0-9_"
 _ESCAPE_LETTERS: Final = "abfnrtv"
 _SERVER_PORT: Final = re.compile(
-    r"(?m)^(?!#)[^\n]*?([A-Z][A-Z0-9_]*)__SERVER__PORT[:=]\s*\"?(\d+)",
+    r"(?m)^[^\n]*?(?<![A-Za-z0-9_])SERVER__PORT[:=]\s*\"?(\d+)",
+)
+_PUBLISHED_PORT: Final = re.compile(
+    r"(?m)^.*127\.0\.0\.1:(\d+):\d+",
 )
 _CATEGORY: Final = re.compile(r'(?m)^type = "(fastapi|fastmcp|task_runner)"\s*$')
 
@@ -27,9 +30,8 @@ class AppIdentity:
     """One installed app, in the spellings the repo uses for it.
 
     ``name`` is the directory and the import package. ``distribution_name``
-    is the uv project and the Compose service. ``env_prefix`` is the
-    ``<PREFIX>__`` segment. ``port`` is the published server port.
-    ``None`` means this operation does not assign a port.
+    is the uv project and the Compose service. ``port`` is the published
+    server port. ``None`` means this operation does not assign a port.
     """
 
     name: str
@@ -40,11 +42,6 @@ class AppIdentity:
     def distribution_name(self) -> str:
         """Return the hyphenated project name."""
         return self.name.replace("_", "-")
-
-    @property
-    def env_prefix(self) -> str:
-        """Return the uppercase env segment."""
-        return self.name.upper()
 
 
 def require_category(category: str) -> str:
@@ -60,7 +57,7 @@ def require_category(category: str) -> str:
 
 
 def require_app_name(name: str) -> str:
-    """Return ``name`` when it can be a directory and an env prefix.
+    """Return ``name`` when it can be a directory and an installed app.
 
     Raises:
         ScaffoldError: ``validate_app_name`` rejected the name.
@@ -88,31 +85,52 @@ def category_from_pyproject(text: str) -> str:
     return match.group(1)
 
 
-class ServerPort(NamedTuple):
-    """One active server-port assignment."""
+def _active_line(line: str) -> str | None:
+    """Return ``line`` without a comment, or ``None`` when the line is inactive.
 
-    env_prefix: str
-    port: int
-
-
-def server_ports(text: str) -> list[ServerPort]:
-    """Return active ``<PREFIX>__SERVER__PORT`` assignments in ``text``.
-
-    Commented lines are ignored. Compose uses ``PORT: "8081"`` and the env
-    example uses ``PORT=8081``.
+    A line whose first non-whitespace character is ``#`` is a comment, including
+    indented Compose comments. An unquoted inline ``#`` tail is dropped so a
+    commented ``SERVER__PORT`` on a live assignment does not reserve a port.
     """
-    return [
-        ServerPort(env_prefix=prefix, port=int(number))
-        for prefix, number in _SERVER_PORT.findall(text)
+    stripped = line.lstrip()
+    if not stripped or stripped.startswith("#"):
+        return None
+    uncommented, _separator, _comment = line.partition("#")
+    return uncommented
+
+
+def _active_text(text: str) -> str:
+    """Return ``text`` with blank lines and comments removed."""
+    active_lines: list[str] = []
+    source_lines = text.splitlines()
+    for line in source_lines:
+        active = _active_line(line)
+        if active is not None:
+            active_lines.append(active)
+    return "\n".join(active_lines)
+
+
+def server_ports(text: str) -> list[int]:
+    """Return active ``SERVER__PORT`` assignments and published Compose ports.
+
+    Commented lines are ignored, including indented comments and inline ``#``
+    tails. Compose uses ``SERVER__PORT: "8081"`` and a published mapping
+    ``127.0.0.1:8081:8081``. The env example uses ``SERVER__PORT=8081``.
+    """
+    active = _active_text(text)
+    assigned = [int(number) for number in _SERVER_PORT.findall(active)]
+    published = [
+        int(number) for number in _PUBLISHED_PORT.findall(active) if int(number) >= MINIMUM_PORT
     ]
+    return assigned + published
 
 
-def port_for_prefix(text: str, prefix: str) -> int | None:
-    """Return the server port for ``prefix``, or ``None`` when it is absent."""
-    for assignment in server_ports(text):
-        if assignment.env_prefix == prefix:
-            return assignment.port
-    return None
+def app_server_port(text: str) -> int | None:
+    """Return the first active ``SERVER__PORT`` in an app env example."""
+    ports = [int(number) for number in _SERVER_PORT.findall(_active_text(text))]
+    if not ports:
+        return None
+    return ports[0]
 
 
 def next_app_port(*texts: str) -> int:
@@ -121,7 +139,7 @@ def next_app_port(*texts: str) -> int:
     The value is one above the highest server port in ``texts``, and at
     least ``8081``.
     """
-    ports = [assignment.port for text in texts for assignment in server_ports(text)]
+    ports = [port for text in texts for port in server_ports(text)]
     highest = max(ports, default=MINIMUM_PORT - 1)
     return max(highest, MINIMUM_PORT - 1) + 1
 
@@ -156,13 +174,11 @@ def replace_symbol(text: str, old: str, new: str) -> str:
 def replace_identity(text: str, source: AppIdentity, target: AppIdentity) -> str:
     """Replace ``source`` spellings with ``target`` spellings.
 
-    The env prefix is replaced only as ``<PREFIX>__``. When the directory
-    name and the distribution name are the same token, every occurrence
-    becomes the new directory name. Callers then set distribution slots
-    (project name, script, image command) explicitly.
+    When the directory name and the distribution name are the same token,
+    every occurrence becomes the new directory name. Callers then set
+    distribution slots (project name, script, image command) explicitly.
+    Env names no longer contain the app name, so they are not rewritten.
     """
-    prefix = re.compile(rf"{identifier_boundary()}{re.escape(source.env_prefix)}__")
-    text = prefix.sub(f"{target.env_prefix}__", text)
     if source.distribution_name != source.name:
         text = replace_symbol(text, source.distribution_name, target.distribution_name)
     return replace_symbol(text, source.name, target.name)
@@ -172,11 +188,10 @@ def require_port(text: str, name: str) -> int:
     """Return the env-example port for ``name``.
 
     Raises:
-        ScaffoldError: ``.env.example`` has no server port for the app.
+        ScaffoldError: The app ``.env.example`` has no server port.
     """
-    prefix = name.upper()
-    port = port_for_prefix(text, prefix)
+    port = app_server_port(text)
     if port is None:
-        message = f"App '{name}' has no {prefix}__SERVER__PORT in .env.example."
+        message = f"App '{name}' has no SERVER__PORT in .env.example."
         raise ScaffoldError(message)
     return port

@@ -18,8 +18,9 @@ uv run --directory apps/github_report github-report
 uv run --directory apps/github_report pytest
 ```
 
-Settings come from the repo-root `.env`. This app reads `GITHUB_REPORT__GITHUB__*`
-and `GITHUB_REPORT__GITHUB_REPORT__OUTPUT_DIR_PATH`. It has no server port.
+After install, settings come from the repo-root `.env` and `python/apps/<name>/.env`.
+This app reads `GITHUB__*` and `GITHUB_REPORT__OUTPUT_DIR_PATH`. It has no server
+port. Copy `.env.example` to `.env` in the installed app directory.
 
 The image builds from the `python/` directory:
 
@@ -27,7 +28,7 @@ The image builds from the `python/` directory:
 docker build -f apps/github_report/Dockerfile .
 ```
 
-`MONOREPO_ROOT=/app` lets the process read environment variables when the image has no `.env`.
+`MONOREPO_ROOT=/app` lets the process discover `/app/.env` and `/app/apps/<name>/.env` when those files exist. Compose still injects values through `env_file`.
 `docker compose up` does not start this app. Run it on its own:
 
 ```text

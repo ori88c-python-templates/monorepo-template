@@ -1,10 +1,10 @@
 # Scaffold scripts
 
-Commands add, rename, and delete a Python app or a shared package. Run them from the repository root. They update the tree and `python/pyproject.toml`, and the app commands also update `.env.example`. Each command then runs `uv lock` and `uv sync --all-packages --all-groups`. Add and rename of an app also re-sort that app's import blocks with `ruff check --fix --select I`, because a blueprint is sorted for the package name `app` and the installed name may sort elsewhere.
+Commands add, rename, and delete a Python app or a shared package. Run them from the repository root. They update the tree and `python/pyproject.toml`. Add copies the blueprint `.env.example` into the new app and, for an HTTP app, writes the assigned `SERVER__PORT`. Each command then runs `uv lock` and `uv sync --all-packages --all-groups`. Add and rename of an app also re-sort that app's import blocks with `ruff check --fix --select I`, because a blueprint is sorted for the package name `app` and the installed name may sort elsewhere.
 
 App commands read `compose.yaml` only to choose a free port. They do not write it. After an app command succeeds, edit Compose as described in `.cursor/skills/scaffold-scripts/SKILL.md`. Package commands do not read `compose.yaml`.
 
-An app name matches `^[a-z][a-z0-9_]*$`. `orders_api` is distribution `orders-api`, import package `orders_api`, and env prefix `ORDERS_API`.
+An app name matches `^[a-z][a-z0-9_]*$`. `orders_api` is distribution `orders-api` and import package `orders_api`.
 
 ## add_app.py
 
@@ -12,7 +12,7 @@ Arguments: `fastapi`, `fastmcp`, or `task_runner`, then the app name.
 
 When `python/apps/<name>` already exists: `App '<name>' already exists at python/apps/<name>.`
 
-Copies `python/_templates/<category>` into `python/apps/<name>` and registers the app in the workspace. FastAPI and FastMCP append `<PREFIX>__SERVER__PORT` to `.env.example`. FastMCP also gets the commented `<PREFIX>__MCP__*` lines. The port is one above the highest `<APP>__SERVER__PORT` in `.env.example` and `compose.yaml`, and at least `8081`. The success line reports it. A task runner appends commented `<PREFIX>__GITHUB__*` lines and `<PREFIX>__GITHUB_REPORT__OUTPUT_DIR_PATH`, and no server port. Its success line does not mention a port.
+Copies `python/_templates/<category>` into `python/apps/<name>` and registers the app in the workspace. The copied `.env.example` is the app's own file. FastAPI and FastMCP write `SERVER__PORT` there. The port is one above the highest of: active `SERVER__PORT` in installed app `.env.example` files, active `SERVER__PORT` in `compose.yaml`, and published `127.0.0.1:<port>:<port>` mappings in `compose.yaml`, and at least `8081`. Commented lines do not count. The success line reports it. A task runner keeps its commented `GITHUB__*` lines and `GITHUB_REPORT__OUTPUT_DIR_PATH`, and no server port. Its success line does not mention a port.
 
 ## rename_app.py
 
@@ -21,7 +21,7 @@ Arguments: source name, then target name.
 When the source is missing: `App '<source>' does not exist.`
 When the target exists: `App '<target>' already exists at python/apps/<target>.`
 
-Renames the app directory, the import package, the workspace registration, and the env prefix. The category and the port stay.
+Renames the app directory, the import package, and the workspace registration. The category and the port stay. The port is read from the app `.env.example`, not from a live `.env`. The app `.env.example` moves with the directory.
 
 ## delete_app.py
 
@@ -29,9 +29,9 @@ Argument: the app name.
 
 When the name is missing: `App '<name>' does not exist.`
 
-Removes the app directory, its workspace registration, and its env lines. There is no confirmation prompt.
+Removes the app directory and its workspace registration. There is no confirmation prompt.
 
-It does not edit `compose.yaml`. When that file still names the app (its Dockerfile path, its env prefix, or its service name), the success output gains a second line: `compose.yaml still references '<name>' on lines 44, 58, 67. Remove the service as the scaffold skill describes.` The exit code stays 0.
+It does not edit `compose.yaml`. When that file still names the app (its directory path, its Dockerfile path, or its service name), the success output gains a second line: `compose.yaml still references '<name>' on lines 44, 58, 67. Remove the service as the scaffold skill describes.` The exit code stays 0.
 
 ## add_package.py
 

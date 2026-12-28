@@ -5,7 +5,7 @@ from typing import Final, Self
 
 from pydantic import BaseModel, Field, HttpUrl, SecretStr, model_validator
 
-from shared_config.loading import USE_ROOT_ENV, UseRootEnv, load_app_resource
+from shared_config.loading import DISCOVER_ENV_FILES, DiscoverEnvFiles, load_app_resource
 
 _GITHUB_HOST: Final = "github.com"
 _RESOURCE: Final = "GITHUB"
@@ -84,14 +84,19 @@ class GithubClientConfig(BaseModel):
 def load_github_client_config(
     app_name: str,
     *,
-    env_file: Path | UseRootEnv | None = USE_ROOT_ENV,
+    env_file: Path | DiscoverEnvFiles | None = DISCOVER_ENV_FILES,
 ) -> GithubClientConfig:
-    """Load ``<APP>__GITHUB__*`` for ``app_name``.
+    """Load ``GITHUB__*`` for ``app_name``.
+
+    Discovery reads the chosen env files from disk.
 
     Args:
-        app_name: App directory name, such as ``github_report``.
-        env_file: File to read after the process environment. Omit it to use the
-            repo-root ``.env`` when that file exists. Pass ``None`` to ignore files.
+        app_name: App directory name, such as ``github_report``. Selects the app
+            ``.env`` during discovery.
+        env_file: Files to merge under the process environment. Omit it to discover
+            the root ``.env`` and the app ``.env`` when those files exist. Pass
+            ``None`` to ignore files. Pass a path to read that file only. The
+            process environment wins over every file.
 
     Returns:
         Validated GitHub settings. Unset fields keep the demo defaults.

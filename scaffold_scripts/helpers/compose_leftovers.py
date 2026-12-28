@@ -13,9 +13,10 @@ from helpers.names import AppIdentity, identifier_boundary
 def compose_leftover_lines(text: str, identity: AppIdentity) -> list[int]:
     """Return the 1-based line numbers in ``text`` that still reference ``identity``.
 
-    A line counts when it names the app's Dockerfile path, an env variable
-    with the app's prefix, or the distribution name as a service key or a
-    whole token (``depends_on`` entries, image names, profile names).
+    A line counts when it names the app directory (``python/apps/<name>/`` or
+    ``apps/<name>/``), the Dockerfile path, or the distribution name as a
+    service key or a whole token (``depends_on`` entries, image names, profile
+    names).
 
     Args:
         text: The current ``compose.yaml``.
@@ -24,15 +25,16 @@ def compose_leftover_lines(text: str, identity: AppIdentity) -> list[int]:
     Returns:
         Sorted line numbers. Empty when Compose no longer mentions the app.
     """
-    dockerfile = re.compile(rf"apps/{re.escape(identity.name)}/Dockerfile")
-    prefix = re.compile(rf"{identifier_boundary()}{re.escape(identity.env_prefix)}__")
+    app_dir = re.compile(
+        rf"(?<![A-Za-z0-9_])(?:python/)?apps/{re.escape(identity.name)}(?:/|$)",
+    )
     distribution = re.compile(
         rf"{identifier_boundary('-')}{re.escape(identity.distribution_name)}(?![A-Za-z0-9_-])",
     )
     found: list[int] = []
     compose_lines = text.splitlines()
     for number, line in enumerate(compose_lines, start=1):
-        if dockerfile.search(line) or prefix.search(line) or distribution.search(line):
+        if app_dir.search(line) or distribution.search(line):
             found.append(number)
     return found
 

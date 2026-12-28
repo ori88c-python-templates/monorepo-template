@@ -6,15 +6,13 @@ from typing import Final, Self
 
 from pydantic import BaseModel, model_validator
 
-from app.config.app_consts import APP_NAME
 from shared_config import load_app_resource
-from shared_config.loading import USE_ROOT_ENV, UseRootEnv
+from shared_config.loading import DISCOVER_ENV_FILES, DiscoverEnvFiles
 
 _CSV_SUFFIX: Final = ".csv"
 _REPORT_FILENAME_SUFFIX: Final = "_popular_github_repos.csv"
 _RESOURCE: Final = "GITHUB_REPORT"
-# The variable a user has to fix, including this app's prefix.
-_ENV_NAME: Final = f"{APP_NAME.upper()}__{_RESOURCE}__OUTPUT_DIR_PATH"
+_ENV_NAME: Final = "GITHUB_REPORT__OUTPUT_DIR_PATH"
 
 
 class GithubReportConfig(BaseModel):
@@ -95,14 +93,19 @@ class GithubReportConfig(BaseModel):
 def load_github_report_config(
     app_name: str,
     *,
-    env_file: Path | UseRootEnv | None = USE_ROOT_ENV,
+    env_file: Path | DiscoverEnvFiles | None = DISCOVER_ENV_FILES,
 ) -> GithubReportConfig:
-    """Load ``<APP>__GITHUB_REPORT__OUTPUT_DIR_PATH``.
+    """Load ``GITHUB_REPORT__OUTPUT_DIR_PATH``.
+
+    Discovery reads the chosen env files from disk.
 
     Args:
-        app_name: App directory name, such as ``github_report``.
-        env_file: File to read after the process environment. Omit it to use the
-            repo-root ``.env`` when that file exists. Pass ``None`` to ignore files.
+        app_name: App directory name, such as ``github_report``. Selects the app
+            ``.env`` during discovery.
+        env_file: Files to merge under the process environment. Omit it to discover
+            the root ``.env`` and the app ``.env`` when those files exist. Pass
+            ``None`` to ignore files. Pass a path to read that file only. The
+            process environment wins over every file.
 
     Returns:
         The output directory. Unset means ``github_reports``.

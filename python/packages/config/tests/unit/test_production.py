@@ -29,9 +29,9 @@ def _postgres(ssl_mode: _SslMode) -> PostgresConfig:
 
 
 def test_debug_logging_is_rejected_in_production() -> None:
-    """The error names the prefixed variable the operator actually set."""
+    """The error names the variable the operator actually set."""
     logger = LoggerConfig(MIN_LOG_LEVEL=LogLevel.DEBUG)
-    with pytest.raises(ValueError, match="BILLING_API__LOGGER__MIN_LOG_LEVEL"):
+    with pytest.raises(ValueError, match="LOGGER__MIN_LOG_LEVEL"):
         validate_logger_for_environment(Environment.PROD, logger, app_name="billing_api")
 
 

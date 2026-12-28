@@ -21,8 +21,8 @@ async def test_search_returns_repos_in_non_increasing_star_order(
 ) -> None:
     """Three Microsoft repositories come back already ranked by stars.
 
-    ``GITHUB_REPORT__GITHUB__TOKEN`` is read from the process environment. When that
-    is unset and ``GITHUB_TOKEN`` is set, the test uses it. Otherwise the search is
+    ``GITHUB__TOKEN`` is read from the process environment. When that is unset and
+    ``GITHUB_TOKEN`` is set, the test uses it. Otherwise the search is
     unauthenticated.
     """
     config = load_github_client_config(_APP_NAME, env_file=None)

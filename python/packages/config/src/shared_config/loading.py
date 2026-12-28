@@ -1,4 +1,4 @@
-"""Read the repo-root env file and copy values into resource models.
+"""Read layered env files and copy values into resource models.
 
 Values are validated once, by the target ``BaseModel``. They are never round-tripped
 through ``model_dump()``, which would replace a ``SecretStr`` with a redacted string
@@ -7,6 +7,7 @@ and then parse that redaction back into the model.
 
 import os
 import re
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final
 
@@ -15,15 +16,16 @@ from pydantic import BaseModel
 from shared_config.names import validate_app_name
 
 _RESOURCE_NAME: Final = re.compile(r"^[A-Z][A-Z0-9_]*$")
-
-_ENV_FILE_NAME = ".env"
-
-
-class UseRootEnv:
-    """Sentinel: discover the repo-root ``.env`` instead of taking a caller path."""
+_ENV_FILE_NAME: Final = ".env"
+_CHECKOUT_APPS_DIR: Final = Path("python") / "apps"
+_IMAGE_APPS_DIR: Final = Path("apps")
 
 
-USE_ROOT_ENV = UseRootEnv()
+class DiscoverEnvFiles:
+    """Sentinel: discover the layered env files instead of taking a caller path."""
+
+
+DISCOVER_ENV_FILES: Final = DiscoverEnvFiles()
 
 
 def repo_root() -> Path:
@@ -70,48 +72,105 @@ def _find_root(start: Path) -> Path:
     raise FileNotFoundError(message)
 
 
-def resolve_env_file(env_file: Path | UseRootEnv | None) -> Path | None:
-    """Resolve a loader's ``env_file`` argument to a file or to process env only.
+def resolve_env_files(
+    env_file: Path | DiscoverEnvFiles | None,
+    *,
+    app_name: str | None = None,
+) -> tuple[Path, ...]:
+    """Resolve a loader's ``env_file`` argument to the files that should be layered.
+
+    Discovery checks those paths on disk. A missing discovered file is skipped.
+    ``merged_environ`` later reads the files that exist.
 
     Args:
-        env_file: The sentinel to discover the repo-root file, ``None`` to skip files,
-            or a path the caller chose.
+        env_file: The sentinel to discover files, ``None`` to skip files, or a path
+            the caller chose. A caller path replaces discovery of both the root file
+            and the app file.
+        app_name: App directory name. When discovery is on, the app file is layered
+            after the root file. Checkout layout uses ``python/apps/<app_name>/.env``.
+            Image layout uses ``apps/<app_name>/.env``. Omit ``app_name`` for a
+            non-app process such as Alembic.
 
     Returns:
-        The file to parse, or ``None`` when only the process environment applies.
-        A missing repo-root ``.env`` is ``None`` rather than an error.
+        Existing files in priority order, lowest first. A missing discovered file is
+        omitted rather than treated as an error.
 
     Raises:
+        ValueError: If ``app_name`` is not a lowercase identifier.
         FileNotFoundError: If the caller passed a path and that path is not a file,
             or if root discovery fails while using the sentinel.
     """
-    if isinstance(env_file, UseRootEnv):
-        candidate = repo_root() / _ENV_FILE_NAME
-        if candidate.is_file():
-            return candidate
-        return None
+    if app_name is not None:
+        validate_app_name(app_name)
     if env_file is None:
-        return None
-    if not env_file.is_file():
-        message = f"Env file does not exist: {env_file}"
-        raise FileNotFoundError(message)
-    return env_file
+        return ()
+    if not isinstance(env_file, DiscoverEnvFiles):
+        if not env_file.is_file():
+            message = f"Env file does not exist: {env_file}"
+            raise FileNotFoundError(message)
+        return (env_file,)
+    return _discover_env_files(app_name)
 
 
-def merged_environ(env_file: Path | None) -> dict[str, str]:
-    """Merge an env file with the process environment.
+def _discover_env_files(app_name: str | None) -> tuple[Path, ...]:
+    """Collect the root env file and, when named, the installed app env file.
 
-    Keys are uppercased. The process environment overwrites the file. An explicit
-    empty value in the process environment still wins over the file.
+    Existing files are read later by ``merged_environ``.
 
     Args:
-        env_file: File to read, or ``None`` to use only ``os.environ``.
+        app_name: Validated app directory name, or ``None`` to read only the root file.
+
+    Returns:
+        Existing files, root first and app second.
+    """
+    root = repo_root()
+    discovered: list[Path] = []
+    root_candidate = root / _ENV_FILE_NAME
+    if root_candidate.is_file():
+        discovered.append(root_candidate)
+    if app_name is None:
+        return tuple(discovered)
+    app_candidate = _app_env_file(root, app_name)
+    if app_candidate is not None:
+        discovered.append(app_candidate)
+    return tuple(discovered)
+
+
+def _app_env_file(root: Path, app_name: str) -> Path | None:
+    """Return the first existing app env file for the checkout or image layout.
+
+    Args:
+        root: Repository or image root.
+        app_name: Validated app directory name.
+
+    Returns:
+        The checkout path when that file exists, otherwise the image path when
+        that file exists, otherwise ``None``.
+    """
+    checkout_candidate = root / _CHECKOUT_APPS_DIR / app_name / _ENV_FILE_NAME
+    if checkout_candidate.is_file():
+        return checkout_candidate
+    image_candidate = root / _IMAGE_APPS_DIR / app_name / _ENV_FILE_NAME
+    if image_candidate.is_file():
+        return image_candidate
+    return None
+
+
+def merged_environ(env_files: Sequence[Path]) -> dict[str, str]:
+    """Merge env files with the process environment.
+
+    Later files overwrite earlier ones. Keys are uppercased. The process environment
+    overwrites every file. An explicit empty value in the process environment still
+    wins over the files. Each path in ``env_files`` is read from disk.
+
+    Args:
+        env_files: Files to read, lowest priority first.
 
     Returns:
         Uppercase names mapped to their values.
     """
     env_value_by_key: dict[str, str] = {}
-    if env_file is not None:
+    for env_file in env_files:
         env_value_by_key.update(_parse_env_file(env_file))
     for key, value in os.environ.items():
         env_value_by_key[key.upper()] = value
@@ -123,7 +182,8 @@ def _parse_env_file(path: Path) -> dict[str, str]:
 
     Full-line comments and blank lines are skipped. ``export `` is optional.
     A value wrapped in matching single or double quotes loses those quotes.
-    Inline comments are kept, so a password may contain ``#``.
+    Inline comments are kept, so a password may contain ``#``. The file is read
+    from disk.
 
     Args:
         path: Existing env file.
@@ -152,20 +212,23 @@ def _parse_env_file(path: Path) -> dict[str, str]:
     return env_value_by_key
 
 
-def fields_from_env(
+def fields_from_values(
     model: type[BaseModel],
     *,
     env_prefix: str,
-    env_file: Path | None,
+    values: Mapping[str, str],
     exclude: frozenset[str],
 ) -> dict[str, str]:
-    """Collect raw strings for ``model`` fields that are present in the environment.
+    """Collect raw strings for ``model`` fields from an already merged mapping.
+
+    This helper reads no files. Callers that already hold ``merged_environ``
+    output use it so the same paths are not parsed twice.
 
     Args:
         model: Resource model whose field names are the env leaves.
         env_prefix: Uppercase-insensitive prefix, including the trailing ``__`` when
             the leaf is nested. An empty prefix matches field names exactly.
-        env_file: Already resolved file, or ``None``.
+        values: Uppercase env names mapped to their values.
         exclude: Field names that must not be filled from this prefix. Used so
             ``POSTGRES__DATABASE`` is not treated as ``PostgresConfig.DATABASE``.
 
@@ -173,11 +236,10 @@ def fields_from_env(
         Field name to raw string, for fields that were set. Omitted fields keep
         their model defaults.
     """
-    env_value_by_key = merged_environ(env_file)
     prefix = env_prefix.upper()
     field_name_by_upper = {name.upper(): name for name in model.model_fields if name not in exclude}
     raw_value_by_field: dict[str, str] = {}
-    for key, value in env_value_by_key.items():
+    for key, value in values.items():
         if not key.startswith(prefix):
             continue
         field_name = field_name_by_upper.get(key.removeprefix(prefix))
@@ -186,30 +248,67 @@ def fields_from_env(
     return raw_value_by_field
 
 
+def fields_from_env(
+    model: type[BaseModel],
+    *,
+    env_prefix: str,
+    env_files: Sequence[Path],
+    exclude: frozenset[str],
+) -> dict[str, str]:
+    """Collect raw strings for ``model`` fields that are present in the environment.
+
+    Each path in ``env_files`` is read from disk.
+
+    Args:
+        model: Resource model whose field names are the env leaves.
+        env_prefix: See ``fields_from_values``.
+        env_files: Already resolved files, lowest priority first.
+        exclude: Field names that must not be filled from this prefix. Used so
+            ``POSTGRES__DATABASE`` is not treated as ``PostgresConfig.DATABASE``.
+
+    Returns:
+        Field name to raw string, for fields that were set. Omitted fields keep
+        their model defaults.
+    """
+    return fields_from_values(
+        model,
+        env_prefix=env_prefix,
+        values=merged_environ(env_files),
+        exclude=exclude,
+    )
+
+
 def load_model[T: BaseModel](
     model: type[T],
     *,
     env_prefix: str,
-    env_file: Path | UseRootEnv | None,
+    env_file: Path | DiscoverEnvFiles | None,
+    app_name: str | None = None,
     exclude: frozenset[str] = frozenset(),
 ) -> T:
     """Validate ``model`` from the environment.
+
+    Discovery and an explicit path both read env files from disk. The process
+    environment wins over every file.
 
     Args:
         model: Resource model to construct.
         env_prefix: See ``fields_from_env``.
         env_file: Loader argument, resolved here.
+        app_name: App directory name used to discover the app env file. ``None``
+            reads only the root file during discovery.
         exclude: Field names skipped while reading this prefix.
 
     Returns:
         The validated model.
 
     Raises:
+        ValueError: If ``app_name`` is not a lowercase identifier.
         ValidationError: If a required field is missing or a value is invalid.
         FileNotFoundError: If ``env_file`` cannot be resolved.
     """
-    resolved = resolve_env_file(env_file)
-    raw = fields_from_env(model, env_prefix=env_prefix, env_file=resolved, exclude=exclude)
+    resolved = resolve_env_files(env_file, app_name=app_name)
+    raw = fields_from_env(model, env_prefix=env_prefix, env_files=resolved, exclude=exclude)
     return model.model_validate(raw)
 
 
@@ -218,21 +317,24 @@ def load_app_resource[T: BaseModel](
     app_name: str,
     resource: str,
     *,
-    env_file: Path | UseRootEnv | None = USE_ROOT_ENV,
+    env_file: Path | DiscoverEnvFiles | None = DISCOVER_ENV_FILES,
 ) -> T:
-    """Validate an app-owned model from ``<APP>__<RESOURCE>__*``.
+    """Validate an app-owned model from ``<RESOURCE>__*``.
 
     Named loaders such as :func:`shared_config.logger_config.create_logger_config`
     stay the API for shared resources. An app calls this for a model that lives
     in that app or in a client package, so the env file rules are not copied.
+    Discovery reads the root and app env files from disk.
 
     Args:
         model: Resource model whose field names are the env leaves.
-        app_name: App directory name, such as ``github_report``.
-        resource: Uppercase segment between the app prefix and the field, such
-            as ``GITHUB``.
-        env_file: File to read after the process environment. Omit it to use the
-            repo-root ``.env`` when that file exists. Pass ``None`` to ignore files.
+        app_name: App directory name, such as ``github_report``. Selects the app
+            ``.env`` during discovery.
+        resource: Uppercase segment in front of the field, such as ``GITHUB``.
+        env_file: Files to merge under the process environment. Omit it to discover
+            the root ``.env`` and the app ``.env`` when those files exist. Pass
+            ``None`` to ignore files. Pass a path to read that file only. The
+            process environment wins over every file.
 
     Returns:
         The validated model. Unset fields keep their defaults.
@@ -246,5 +348,5 @@ def load_app_resource[T: BaseModel](
     if _RESOURCE_NAME.fullmatch(resource) is None:
         message = f"resource {resource!r} must match {_RESOURCE_NAME.pattern}"
         raise ValueError(message)
-    prefix = f"{validate_app_name(app_name).upper()}__{resource}__"
-    return load_model(model, env_prefix=prefix, env_file=env_file)
+    prefix = f"{resource}__"
+    return load_model(model, env_prefix=prefix, env_file=env_file, app_name=app_name)
