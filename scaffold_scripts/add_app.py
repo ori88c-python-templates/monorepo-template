@@ -1,4 +1,4 @@
-"""Copy a FastAPI, FastMCP, or task-runner template into ``python/apps`` and register it."""
+"""Copy a category template into ``python/apps`` and register it."""
 
 import argparse
 from collections.abc import Sequence
@@ -23,10 +23,11 @@ def main(
     parser = argparse.ArgumentParser(
         prog="add_app.py",
         description=(
-            "Copy a fastapi, fastmcp, or task_runner template into python/apps and register it."
+            "Copy a fastapi, fastmcp, task_runner, or airflow_dag template "
+            "into python/apps and register it."
         ),
     )
-    parser.add_argument("category", choices=["fastapi", "fastmcp", "task_runner"])
+    parser.add_argument("category", choices=["fastapi", "fastmcp", "task_runner", "airflow_dag"])
     parser.add_argument("name")
     args = parser.parse_args(argv)
     try:

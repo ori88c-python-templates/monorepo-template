@@ -4,9 +4,9 @@ description: >-
   Add, rename, and delete Python apps and shared packages with
   scaffold_scripts/add_app.py, rename_app.py, delete_app.py, add_package.py,
   rename_package.py, and delete_package.py. Use when the user asks to add,
-  create, rename, or delete a FastAPI, FastMCP, or task-runner app, or a
-  shared package, or to change an app directory, Compose service, workspace
-  member, server port, or package directory.
+  create, rename, or delete a FastAPI, FastMCP, task-runner, or Airflow DAG
+  app, or a shared package, or to change an app directory, Compose service,
+  workspace member, server port, or package directory.
 ---
 
 # Scaffold scripts
@@ -21,11 +21,12 @@ Images copy every app with `COPY apps ./apps`. Add, rename, and delete do not ed
 uv run --directory python python ../scaffold_scripts/add_app.py fastapi my_api
 uv run --directory python python ../scaffold_scripts/add_app.py fastmcp my_mcp
 uv run --directory python python ../scaffold_scripts/add_app.py task_runner my_task
+uv run --directory python python ../scaffold_scripts/add_app.py airflow_dag my_dag
 uv run --directory python python ../scaffold_scripts/rename_app.py my_api other_api
 uv run --directory python python ../scaffold_scripts/delete_app.py my_api
 ```
 
-Arguments are positional. `fastapi`, `fastmcp`, and `task_runner` are the template categories. The category is stored as `[tool.monorepo] type` in the app `pyproject.toml`. A new category is `.cursor/skills/add-app-category/SKILL.md`.
+Arguments are positional. `fastapi`, `fastmcp`, `task_runner`, and `airflow_dag` are the template categories. The category is stored as `[tool.monorepo] type` in the app `pyproject.toml`. A new category is `.cursor/skills/add-app-category/SKILL.md`.
 
 ## Fail fast
 
@@ -40,21 +41,23 @@ An app name matches `^[a-z][a-z0-9_]*$`. `orders_api` is distribution `orders-ap
 
 ## Ports
 
-Add assigns the next integer above the highest of: active `SERVER__PORT` in installed app `.env.example` files, active `SERVER__PORT` in `compose.yaml`, and published `127.0.0.1:<port>:<port>` mappings in `compose.yaml`, and at least `8081`, for `fastapi` and `fastmcp`. Commented lines do not count. The success line reports that port. A `task_runner` gets no port. Its success line does not mention one, and it does not consume a number the next HTTP app would have used. Rename keeps the category and, for an HTTP app, the port recorded in that app's `.env.example`. A port changed only in `.env` is not consulted. Delete removes the app immediately. There is no confirmation flag.
+Add assigns the next integer above the highest of: active `SERVER__PORT` in installed app `.env.example` files, active `SERVER__PORT` in `compose.yaml`, and published `127.0.0.1:<port>:<port>` mappings in `compose.yaml`, and at least `8081`, for `fastapi` and `fastmcp`. Commented lines do not count. MinIO's published ports `9000` and `9001` are infrastructure and do not reserve an HTTP app port. The success line reports that port. A `task_runner` or `airflow_dag` gets no port. Its success line does not mention one, and it does not consume a number the next HTTP app would have used. Rename keeps the category and, for an HTTP app, the port recorded in that app's `.env.example`. A port changed only in `.env` is not consulted. Delete removes the app immediately. There is no confirmation flag.
 
-The copied FastMCP `.env.example` already has commented `MCP__*` lines. A task runner `.env.example` has commented `GITHUB__*` lines and `GITHUB_REPORT__OUTPUT_DIR_PATH`, and no `SERVER__PORT`. After add, copy the new app's `.env.example` to `.env`.
+The copied FastMCP `.env.example` already has commented `MCP__*` lines. A task runner `.env.example` has commented `GITHUB__*` lines and `GITHUB_REPORT__OUTPUT_DIR_PATH`, and no `SERVER__PORT`. An Airflow DAG `.env.example` has commented `GITHUB__*` lines, `OBJECT_STORAGE__RAW_BUCKET`, `OBJECT_STORAGE__PROCESSED_BUCKET`, and `GITHUB_ISSUES__TEMP_DIR`, and no `SERVER__PORT`. After add, copy the new app's `.env.example` to `.env`.
 
 ## Compose
 
 Edit `compose.yaml` after the command succeeds. Use the port from the success line when the app has one.
 
-A task runner is not part of `docker compose up`. Add its service with `profiles: ["<distribution-name>"]`, no `ports`, and no healthcheck. Document:
+A task runner or an Airflow DAG app is not part of `docker compose up`. Add a later worker service with `profiles: ["<distribution-name>"]`, no `ports`, and no healthcheck. For a task runner, document:
 
 ```text
 docker compose --profile <distribution-name> run --build --rm <distribution-name>
 ```
 
-It still sets `MONOREPO_ROOT=/app` and `env_file: [.env, python/apps/<name>/.env]`. It waits for Redis or a migrate service only when that app actually uses them. A task runner that only calls an external API does not.
+Airflow's executor supplies the workload payload. A bare run of an Airflow image exits 2.
+
+It still sets `MONOREPO_ROOT=/app` and `env_file: [.env, python/apps/<name>/.env]`. It waits for Redis or a migrate service only when that app actually uses them. A task runner that only calls an external API does not. An Airflow worker sets `OBJECT_STORAGE__ENDPOINT_URL=http://minio:9000` and waits until MinIO is healthy.
 
 Add an HTTP app service named with the distribution name (`orders_api` becomes `orders-api`):
 
@@ -71,7 +74,7 @@ One migrate service per logical database. Add one only when the new app uses a d
 
 Rename the app service, its Dockerfile path, and its `env_file` app path. Keep the port. Point a migrate service at the new Dockerfile only when that service was built from the renamed app.
 
-Delete removes the app service. Remove a migrate service only when no remaining app uses that logical database. Leave Redis, Postgres, and unrelated migrate services. When `delete_app.py` prints a second line naming Compose line numbers, those are the lines to edit; the command never edits them itself.
+Delete removes the app service. Remove a migrate service only when no remaining app uses that logical database. Leave Redis, Postgres, MinIO, and unrelated migrate services. When `delete_app.py` prints a second line naming Compose line numbers, those are the lines to edit; the command never edits them itself.
 
 The workflows discover apps by directory. Add and delete need no CI edit.
 

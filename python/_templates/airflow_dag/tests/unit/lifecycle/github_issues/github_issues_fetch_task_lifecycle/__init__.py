@@ -1,0 +1,1 @@
+"""Fetch-task lifecycle tests."""

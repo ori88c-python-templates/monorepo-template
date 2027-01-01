@@ -1,0 +1,197 @@
+[project]
+name = "airflow-dag-template"
+version = "1.0.0"
+description = "Airflow DAG blueprint with one composition root per task: typed config, structured logging, and the demo GitHub-issues DAG. Import package app. The installed app renames it."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "apache-airflow~=3.4.1",
+    "botocore~=1.45.5",
+    "duckdb~=2.0.1",
+    "duckdb-client",
+    "github-client",
+    "githubkit~=0.18.0",
+    "s3-client",
+    "shared-config",
+    "shared-distribution",
+    "shared-log-manager",
+]
+
+[tool.monorepo]
+type = "airflow_dag"
+
+[dependency-groups]
+dev = [
+    "pytest~=9.2.0",
+    "pytest-asyncio~=1.5.0",
+    "testcontainers[minio]~=4.15.0",
+]
+
+[tool.uv.sources]
+duckdb-client = { path = "../../packages/duckdb_client" }
+github-client = { path = "../../packages/github_client" }
+s3-client = { path = "../../packages/s3_client" }
+shared-config = { path = "../../packages/config" }
+shared-distribution = { path = "../../packages/distribution" }
+shared-log-manager = { path = "../../packages/log_manager" }
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "app"
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit", "tests/integration", "tests/e2e"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "integration: one task factory against MinIO",
+    "e2e: one DAG.test() happy path against live GitHub and MinIO",
+]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.format]
+quote-style = "double"
+docstring-code-format = true
+
+[tool.ruff.lint]
+select = [
+    "F", "E", "W",
+    "I",
+    "N",
+    "D",
+    "UP",
+    "ANN",
+    "S",
+    "B",
+    "A",
+    "C4",
+    "DTZ",
+    "T20",
+    "PT",
+    "RET", "SIM", "ARG",
+    "PTH",
+    "ERA",
+    "PL", "TRY", "RUF",
+]
+ignore = [
+    "ANN401",
+    "TRY003",
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.isort]
+known-first-party = [
+    "app",
+    "duckdb_client",
+    "github_client",
+    "s3_client",
+    "shared_config",
+    "shared_distribution",
+    "shared_log_manager",
+    "tests",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"src/app/config/**/*.py" = ["N802"]
+"tests/**/*.py" = ["S101", "S105", "S106", "S603", "PLR2004", "TRY301"]
+
+[tool.pyright]
+pythonVersion = "3.14"
+include = ["src", "tests"]
+extraPaths = ["src", "."]
+venvPath = "../../"
+venv = ".venv"
+typeCheckingMode = "strict"
+reportMissingTypeStubs = true
+
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The app is a one-directional stack"
+type = "layers"
+exhaustive = true
+containers = ["app"]
+layers = [
+    "dags",
+    "lifecycle",
+    "task_runner",
+    "state",
+    "services",
+    "models",
+    "config",
+]
+
+[[tool.importlinter.contracts]]
+name = "DAG modules do not reach below the task factories"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["app.dags"]
+forbidden_modules = [
+    "app.task_runner",
+    "app.state",
+    "app.services",
+    "app.lifecycle.lifecycle_manager",
+    "app.lifecycle.close_resource",
+    "app.lifecycle.process_identity",
+    "app.lifecycle.cancel_on_sigterm",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only DAG modules import Airflow"
+type = "forbidden"
+source_modules = [
+    "app.lifecycle",
+    "app.task_runner",
+    "app.state",
+    "app.services",
+    "app.config",
+    "app.models",
+]
+forbidden_modules = ["airflow"]
+
+[[tool.importlinter.contracts]]
+name = "GitHub-issues task lifecycles do not import each other"
+type = "independence"
+modules = [
+    "app.lifecycle.github_issues.github_issues_create_buckets_task_lifecycle",
+    "app.lifecycle.github_issues.github_issues_fetch_task_lifecycle",
+    "app.lifecycle.github_issues.github_issues_aggregate_task_lifecycle",
+]
+
+[[tool.importlinter.contracts]]
+name = "GitHub-issues task runners do not import each other"
+type = "independence"
+modules = [
+    "app.task_runner.github_issues.github_issues_create_buckets_task_runner",
+    "app.task_runner.github_issues.github_issues_fetch_task_runner",
+    "app.task_runner.github_issues.github_issues_aggregate_task_runner",
+]
+
+[[tool.importlinter.contracts]]
+name = "GitHub-issues task states do not import each other"
+type = "independence"
+modules = [
+    "app.state.github_issues.github_issues_create_buckets_task_state",
+    "app.state.github_issues.github_issues_fetch_task_state",
+    "app.state.github_issues.github_issues_aggregate_task_state",
+]
+
+[[tool.importlinter.contracts]]
+name = "GitHub-issues task configs do not import each other"
+type = "independence"
+modules = [
+    "app.config.github_issues.github_issues_create_buckets_task_config",
+    "app.config.github_issues.github_issues_fetch_task_config",
+    "app.config.github_issues.github_issues_aggregate_task_config",
+]

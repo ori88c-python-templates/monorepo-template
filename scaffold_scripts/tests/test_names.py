@@ -1,6 +1,10 @@
 """Port selection, and token rewrites that survive string escapes."""
 
+from pathlib import Path
+
 from helpers.names import AppIdentity, next_app_port, replace_identity, replace_symbol
+
+_COMPOSE = Path(__file__).resolve().parents[2] / "compose.yaml"
 
 _PROOF = AppIdentity(name="github_report", category="task_runner", port=None)
 _NEW = AppIdentity(name="nightly_export", category="task_runner", port=None)
@@ -18,6 +22,18 @@ def test_published_compose_port_reserves_the_number() -> None:
     """A host mapping in Compose still counts when the env example is absent."""
     compose = '    ports:\n      - "127.0.0.1:8090:8090"\n'
     assert next_app_port(compose) == 8091
+
+
+def test_minio_published_ports_do_not_reserve_an_http_port() -> None:
+    """MinIO's API and console ports are infrastructure, not app ports."""
+    compose = '    ports:\n      - "127.0.0.1:9000:9000"\n      - "127.0.0.1:9001:9001"\n'
+    assert next_app_port(compose) == 8081
+
+
+def test_current_compose_leaves_the_first_http_port_at_8081() -> None:
+    """The shipped Compose stack does not consume the first HTTP app port."""
+    compose = _COMPOSE.read_text(encoding="utf-8")
+    assert next_app_port(compose) == 8081
 
 
 def test_a_longer_key_that_ends_with_server_port_is_ignored() -> None:

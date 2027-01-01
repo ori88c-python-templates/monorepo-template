@@ -1,0 +1,15 @@
+---
+description: Airflow task-config helpers, MinIO integration, and the Windows e2e skip
+globs: tests/**/*.py
+alwaysApply: false
+---
+
+# Airflow tests
+
+Layout, the ban on patching, and the shared log fixture are in the root tests rule.
+
+Load a task config through `tests/load_task_config.py`. Do not construct a task config from `_env_file`. Lifecycle tests that enter a task context pass `install_process_logging=False`.
+
+Integration starts one Testcontainers MinIO for the session. GitHub stays on MockTransport. E2e runs `DAG.test()` in a child process and keeps `pytest.importorskip("fcntl")`. Native Windows skips that module.
+
+Installed-app tests read rewritten constants or `APP_NAME`. They do not assume the tree still says `github_issues`.

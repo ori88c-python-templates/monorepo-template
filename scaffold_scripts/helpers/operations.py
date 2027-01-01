@@ -6,7 +6,7 @@ from helpers.compose_leftovers import compose_leftover_lines, leftover_report
 from helpers.copy_template import install_template, rename_installed_tree
 from helpers.errors import ScaffoldError, already_exists_message, missing_message
 from helpers.names import (
-    TASK_RUNNER,
+    NO_PORT_CATEGORIES,
     AppIdentity,
     category_from_pyproject,
     next_app_port,
@@ -59,7 +59,9 @@ def add_app(
         raise ScaffoldError(message)
     compose_text = read_text(paths.compose_file)
     workspace_original = read_text(paths.workspace_pyproject)
-    port = None if category == TASK_RUNNER else next_app_port(*_port_texts(paths), compose_text)
+    port = (
+        None if category in NO_PORT_CATEGORIES else next_app_port(*_port_texts(paths), compose_text)
+    )
     identity = AppIdentity(name=name, category=category, port=port)
     workspace_text = add_workspace_app(workspace_original, identity)
     paths.apps_dir.mkdir(parents=True, exist_ok=True)
@@ -100,10 +102,14 @@ def rename_app(
     workspace_original = read_text(paths.workspace_pyproject)
     category = category_from_pyproject(read_text(source_dir / "pyproject.toml"))
     env_example = source_dir / ".env.example"
-    if category != TASK_RUNNER and not env_example.is_file():
+    if category not in NO_PORT_CATEGORIES and not env_example.is_file():
         message = f"App '{source_name}' has no .env.example."
         raise ScaffoldError(message)
-    port = None if category == TASK_RUNNER else require_port(read_text(env_example), source_name)
+    port = (
+        None
+        if category in NO_PORT_CATEGORIES
+        else require_port(read_text(env_example), source_name)
+    )
     source = AppIdentity(
         name=source_name,
         category=category,

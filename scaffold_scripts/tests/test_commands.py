@@ -169,6 +169,56 @@ def test_task_runner_add_assigns_no_port_and_rename_keeps_that(tmp_path: Path) -
     assert snapshot(paths) == before
 
 
+def test_airflow_dag_add_assigns_no_port_and_keeps_the_workload_command(tmp_path: Path) -> None:
+    """An Airflow app is registered without a port and keeps the workload CMD."""
+    paths = copied_repo(tmp_path)
+    before = snapshot(paths)
+    port = _expected_port(paths)
+
+    message = add_app(paths, "airflow_dag", "nightly_issues", sync=_noop)
+
+    assert message == "Added airflow_dag app 'nightly_issues'."
+    app = paths.app_dir("nightly_issues")
+    pyproject = read_text(app / "pyproject.toml")
+    assert 'type = "airflow_dag"\n' in pyproject
+    assert "[project.scripts]" not in pyproject
+    assert 'APP_NAME: Final = "nightly_issues"' in read_text(
+        app / "src" / "nightly_issues" / "config" / "app_consts.py"
+    )
+    assert not (app / "src" / "nightly_issues" / "main.py").exists()
+    _assert_dag_packages(app, "nightly_issues", absent="github_issues")
+    dockerfile = read_text(app / "Dockerfile")
+    assert "EXPOSE " not in dockerfile
+    assert "--package nightly-issues" in dockerfile
+    assert 'CMD ["python", "-m", "airflow.sdk.execution_time.execute_workload"]' in dockerfile
+    env = read_text(app / ".env.example")
+    assert "SERVER__PORT" not in env
+    assert "# GITHUB__REPO_URL=https://github.com/pallets/flask\n" in env
+    assert "GITHUB_ISSUES__REPO_URL" not in env
+    assert read_text(paths.compose_file) == before["compose"]
+    _assert_symbols_absent(app, ("github_issues", "github-issues"))
+    _assert_no_airflow_package_refs(app)
+
+    rename_app(paths, "nightly_issues", "morning_issues", sync=_noop)
+    renamed = paths.app_dir("morning_issues")
+    renamed_env = read_text(renamed / ".env.example")
+    assert "SERVER__PORT" not in renamed_env
+    assert "# GITHUB__REPO_URL=https://github.com/pallets/flask\n" in renamed_env
+    renamed_docker = read_text(renamed / "Dockerfile")
+    assert "--package morning-issues" in renamed_docker
+    assert 'CMD ["python", "-m", "airflow.sdk.execution_time.execute_workload"]' in renamed_docker
+    assert "[project.scripts]" not in read_text(renamed / "pyproject.toml")
+    _assert_dag_packages(renamed, "morning_issues", absent="nightly_issues")
+    _assert_no_airflow_package_refs(renamed)
+
+    add_app(paths, "fastapi", "orders_api", sync=_noop)
+    assert f"SERVER__PORT={port}\n" in read_text(paths.app_dir("orders_api") / ".env.example")
+
+    assert delete_app(paths, "morning_issues", sync=_noop) == "Deleted app 'morning_issues'."
+    assert delete_app(paths, "orders_api", sync=_noop) == "Deleted app 'orders_api'."
+    assert snapshot(paths) == before
+
+
 def test_add_port_is_above_the_highest_compose_port(tmp_path: Path) -> None:
     """A port published only in Compose still reserves that number."""
     paths = copied_repo(tmp_path)
@@ -233,6 +283,52 @@ def test_first_apps_in_an_empty_workspace_start_at_8081(tmp_path: Path) -> None:
     nightly = read_text(paths.app_dir("nightly_export") / ".env.example")
     assert "# GITHUB__ORG_URL=https://github.com/microsoft\n" in nightly
     assert read_text(paths.env_example) == root_env
+
+
+_AIRFLOW_PACKAGES = (
+    "config",
+    "dags",
+    "lifecycle",
+    "models",
+    "services",
+    "state",
+    "task_runner",
+)
+
+
+def _assert_no_airflow_package_refs(app: Path) -> None:
+    """Fail when a `` `app.<package> `` token survives; ``app.version`` is a log key."""
+    for package in _AIRFLOW_PACKAGES:
+        _assert_tokens_absent(app, (f"`app.{package}",))
+
+
+def _assert_dag_packages(app: Path, name: str, *, absent: str) -> None:
+    """Fail unless the DAG packages and their test mirrors use ``name``."""
+    package = app / "src" / name
+    present = (
+        package / "config" / name,
+        package / "state" / name,
+        package / "lifecycle" / name,
+        package / "task_runner" / name,
+        app / "tests" / "unit" / "config" / name,
+        app / "tests" / "unit" / "lifecycle" / name,
+        app / "tests" / "unit" / "task_runner" / name,
+        app / "tests" / "integration" / "lifecycle" / name,
+    )
+    missing = (
+        package / "config" / absent,
+        package / "state" / absent,
+        package / "lifecycle" / absent,
+        package / "task_runner" / absent,
+        app / "tests" / "unit" / "config" / absent,
+        app / "tests" / "unit" / "lifecycle" / absent,
+        app / "tests" / "unit" / "task_runner" / absent,
+        app / "tests" / "integration" / "lifecycle" / absent,
+    )
+    for path in present:
+        assert path.is_dir(), path
+    for path in missing:
+        assert not path.exists(), path
 
 
 def _assert_tokens_absent(app: Path, tokens: tuple[str, ...]) -> None:

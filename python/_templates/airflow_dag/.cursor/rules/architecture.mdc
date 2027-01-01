@@ -1,0 +1,37 @@
+---
+description: Airflow layers. Airflow stays in dags. Clients stay in packages.
+globs: src/**/*.py
+alwaysApply: false
+---
+
+# Architecture
+
+Each task body is `async with factory(); await task_runner.run()`. A task that publishes a value uses `return await task_runner.run()`. Aggregate passes the raw object: `return await task_runner.run(raw_object)`. Business logic does not go in the DAG module.
+
+Imports point down, never up.
+
+```text
+dags/            declares tasks and edges; calls task factories only
+   |
+lifecycle/       builds and starts task state, yields the runner, tears down
+   |
+task_runner/     which of this task's services run, in which order
+   |
+state/           one file per task: clients, services, state
+   |
+services/        business logic owned by this app
+   |
+models/          XCom and other records shared across tasks
+   |
+config/          per-task configs and app-owned models
+```
+
+`github_client`, `s3_client`, and `duckdb_client` supply the clients. Logging is `shared_log_manager`. The installed version is `shared_distribution`. This app does not grow `clients/`, `logger/`, or `distribution/` for those.
+
+A task runner calls a service. A service that talks to S3 or DuckDB calls an injected package client. Only `lifecycle/` constructs a task runner. The runner stays thin. `lifecycle/` is the only package allowed to import `task_runner/`, `state/`, `services/`, and `config/` together with the package clients. It does not import `dags/` or `models/`. A runner imports that task's state. State names that task's services. Factories import `config/` and the package clients. DAG modules import factories, `config/` id constants, and `models/`. Fetch and aggregate runners, and the upload and download services, import `models/`. `lifecycle/process_identity.py` owns `AirflowDagProcessIdentity`.
+
+DAG modules may import their task factories, id constants from `config/<dag>/`, and an XCom model from `models/`. They must not import `LifecycleManager`, runners, state, or services. Only `dags/` may import `airflow`.
+
+A service this app owns keeps a subdirectory per domain (`services/report/issue_csv_writer.py`). Per-DAG modules live under `config/<dag>/`, `state/<dag>/`, `lifecycle/<dag>/`, and `task_runner/<dag>/`.
+
+Never break a cycle with a function-local or `TYPE_CHECKING` import. A package's `__init__.py` re-exports what other packages import. Modules inside the package import siblings by module path.

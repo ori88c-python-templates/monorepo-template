@@ -8,11 +8,11 @@ An app name matches `^[a-z][a-z0-9_]*$`. `orders_api` is distribution `orders-ap
 
 ## add_app.py
 
-Arguments: `fastapi`, `fastmcp`, or `task_runner`, then the app name.
+Arguments: `fastapi`, `fastmcp`, `task_runner`, or `airflow_dag`, then the app name.
 
 When `python/apps/<name>` already exists: `App '<name>' already exists at python/apps/<name>.`
 
-Copies `python/_templates/<category>` into `python/apps/<name>` and registers the app in the workspace. The copied `.env.example` is the app's own file. FastAPI and FastMCP write `SERVER__PORT` there. The port is one above the highest of: active `SERVER__PORT` in installed app `.env.example` files, active `SERVER__PORT` in `compose.yaml`, and published `127.0.0.1:<port>:<port>` mappings in `compose.yaml`, and at least `8081`. Commented lines do not count. The success line reports it. A task runner keeps its commented `GITHUB__*` lines and `GITHUB_REPORT__OUTPUT_DIR_PATH`, and no server port. Its success line does not mention a port.
+Copies `python/_templates/<category>` into `python/apps/<name>` and registers the app in the workspace. The copied `.env.example` is the app's own file. FastAPI and FastMCP write `SERVER__PORT` there. The port is one above the highest of: active `SERVER__PORT` in installed app `.env.example` files, active `SERVER__PORT` in `compose.yaml`, and published `127.0.0.1:<port>:<port>` mappings in `compose.yaml`, and at least `8081`. Commented lines do not count. MinIO's published ports `9000` and `9001` do not reserve an HTTP app port. The success line reports it. A task runner keeps its commented `GITHUB__*` lines and `GITHUB_REPORT__OUTPUT_DIR_PATH`, and no server port. An Airflow DAG app keeps its commented `GITHUB__*` lines, bucket names, and `GITHUB_ISSUES__TEMP_DIR`, and no server port. Those success lines do not mention a port.
 
 ## rename_app.py
 
@@ -77,6 +77,12 @@ Added fastapi app 'orders_api' on port 8081.
 
 uv run --directory python python ../scaffold_scripts/add_app.py fastmcp shop_mcp
 Added fastmcp app 'shop_mcp' on port 8082.
+
+uv run --directory python python ../scaffold_scripts/add_app.py task_runner nightly_export
+Added task_runner app 'nightly_export'.
+
+uv run --directory python python ../scaffold_scripts/add_app.py airflow_dag github_issues
+Added airflow_dag app 'github_issues'.
 
 uv run --directory python python ../scaffold_scripts/rename_app.py orders_api billing_portal
 Renamed 'orders_api' to 'billing_portal'.

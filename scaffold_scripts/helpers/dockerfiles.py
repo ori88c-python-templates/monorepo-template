@@ -18,9 +18,20 @@ def use_apps_copy(text: str) -> str:
     return _APP_COPIES.sub("COPY apps ./apps\n", text, count=1)
 
 
-def set_image_command(text: str, distribution_name: str) -> str:
-    """Point the image install and the container command at ``distribution_name``."""
+def set_image_command(
+    text: str,
+    distribution_name: str,
+    *,
+    rewrite_command: bool = True,
+) -> str:
+    """Point the image install at ``distribution_name``.
+
+    ``rewrite_command`` is false for a category whose ``CMD`` is a workload
+    module rather than the distribution name.
+    """
     text = _PACKAGE.sub(f"--package {distribution_name}", text, count=1)
+    if not rewrite_command:
+        return text
     return _COMMAND.sub(f'CMD ["{distribution_name}"]', text, count=1)
 
 

@@ -1,0 +1,18 @@
+---
+description: The Airflow image keeps dumb-init and the workload CMD
+globs: Dockerfile,pyproject.toml
+alwaysApply: false
+---
+
+# Images
+
+The blueprint has one Dockerfile. The build context is `python/`. It copies `packages` and `apps`, then `uv sync --frozen --package <distribution> --no-dev --no-editable`.
+
+The runtime user is `app` with `HOME=/home/app` and `AIRFLOW_HOME=/home/app/airflow`. `dumb-init` is PID 1.
+
+```dockerfile
+ENTRYPOINT ["dumb-init", "--"]
+CMD ["python", "-m", "airflow.sdk.execution_time.execute_workload"]
+```
+
+Scaffold rewrites `--package` to the installed distribution. It does not rewrite the workload `CMD`. There is no `EXPOSE`, no healthcheck, and no e2e stage.

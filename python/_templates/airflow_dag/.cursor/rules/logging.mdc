@@ -1,0 +1,15 @@
+---
+description: Airflow additive stdlib handler and the hooks a task factory installs
+globs: src/**/*.py
+alwaysApply: false
+---
+
+# Airflow logging
+
+Injected loggers and the event-name style are in the root logging rule. This file is only the process hooks.
+
+A task factory calls `LifecycleManager.install_process_logging`, which installs `sys.excepthook` and `add_stdlib_log_handler`. The handler is appended at WARNING. Handlers already on the root, including Airflow's socket handler, stay, and the root level is not changed. Do not call `install_stdlib_log_bridge` inside a task: that function owns the root and sets it to WARNING.
+
+`AirflowDagProcessIdentity` stamps `dag_id` and `airflow_task`, not `app`. Do not log those keys as call-site kwargs.
+
+Uncaught errors are the `sys.excepthook` child (installed before the context) and the `asyncio` child (scoped to `create_task_runner`).

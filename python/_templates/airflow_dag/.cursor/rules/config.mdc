@@ -1,0 +1,17 @@
+---
+description: Airflow layered env files, unprefixed keys, and the three task loaders
+globs: src/**/config/**/*.py
+alwaysApply: false
+---
+
+# Airflow configuration
+
+Field names, units, and shared loaders are in the root config rule.
+
+This app has no `SERVER__PORT`. Root `.env` may hold `OBJECT_STORAGE__*` connection keys. The app `.env` holds `GITHUB__*`, `OBJECT_STORAGE__RAW_BUCKET`, `OBJECT_STORAGE__PROCESSED_BUCKET`, and `GITHUB_ISSUES__TEMP_DIR`. Keys have no app-name prefix.
+
+Each task has its own loader: `load_create_buckets_task_config`, `load_fetch_task_config`, and `load_aggregate_task_config`. Each takes `app_name` and `env_file=DISCOVER_ENV_FILES`, then calls `validate_logger_for_environment`. Aggregate does not load `GITHUB__REPO_URL`.
+
+`ObjectStorageBucketsConfig` and `GithubIssuesTempConfig` are app-owned and load through `load_app_resource`. Do not put `TEMP_DIR` on shared `GithubIssuesConfig`.
+
+A filesystem path is a `str` checked for shape, not existence. `TEMP_PATH` returns the `Path` the consumer uses.

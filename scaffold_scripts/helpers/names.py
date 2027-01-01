@@ -11,8 +11,11 @@ from helpers.errors import ScaffoldError
 FASTAPI: Final = "fastapi"
 FASTMCP: Final = "fastmcp"
 TASK_RUNNER: Final = "task_runner"
-CATEGORIES: Final = frozenset({FASTAPI, FASTMCP, TASK_RUNNER})
+AIRFLOW_DAG: Final = "airflow_dag"
+CATEGORIES: Final = frozenset({FASTAPI, FASTMCP, TASK_RUNNER, AIRFLOW_DAG})
+NO_PORT_CATEGORIES: Final = frozenset({TASK_RUNNER, AIRFLOW_DAG})
 MINIMUM_PORT: Final = 8081
+_INFRA_PUBLISHED_PORTS: Final = frozenset({9000, 9001})
 
 _SYMBOL: Final = r"A-Za-z0-9_"
 _ESCAPE_LETTERS: Final = "abfnrtv"
@@ -22,7 +25,7 @@ _SERVER_PORT: Final = re.compile(
 _PUBLISHED_PORT: Final = re.compile(
     r"(?m)^.*127\.0\.0\.1:(\d+):\d+",
 )
-_CATEGORY: Final = re.compile(r'(?m)^type = "(fastapi|fastmcp|task_runner)"\s*$')
+_CATEGORY: Final = re.compile(r'(?m)^type = "(fastapi|fastmcp|task_runner|airflow_dag)"\s*$')
 
 
 @dataclass(frozen=True)
@@ -48,10 +51,13 @@ def require_category(category: str) -> str:
     """Return ``category`` when it is a template this repo can copy.
 
     Raises:
-        ScaffoldError: The category is not ``fastapi``, ``fastmcp``, or ``task_runner``.
+        ScaffoldError: The category is not ``fastapi``, ``fastmcp``, ``task_runner``,
+            or ``airflow_dag``.
     """
     if category not in CATEGORIES:
-        message = f"Category must be fastapi, fastmcp, or task_runner. Got {category!r}."
+        message = (
+            f"Category must be fastapi, fastmcp, task_runner, or airflow_dag. Got {category!r}."
+        )
         raise ScaffoldError(message)
     return category
 
@@ -116,13 +122,17 @@ def server_ports(text: str) -> list[int]:
     Commented lines are ignored, including indented comments and inline ``#``
     tails. Compose uses ``SERVER__PORT: "8081"`` and a published mapping
     ``127.0.0.1:8081:8081``. The env example uses ``SERVER__PORT=8081``.
+    MinIO publishes 9000 and 9001; those host ports are not HTTP app ports.
     """
     active = _active_text(text)
     assigned = [int(number) for number in _SERVER_PORT.findall(active)]
-    published = [
-        int(number) for number in _PUBLISHED_PORT.findall(active) if int(number) >= MINIMUM_PORT
-    ]
-    return assigned + published
+    published_ports = [int(number) for number in _PUBLISHED_PORT.findall(active)]
+    app_ports: list[int] = []
+    for port in published_ports:
+        is_http_app_port = port >= MINIMUM_PORT and port not in _INFRA_PUBLISHED_PORTS
+        if is_http_app_port:
+            app_ports.append(port)
+    return assigned + app_ports
 
 
 def app_server_port(text: str) -> int | None:

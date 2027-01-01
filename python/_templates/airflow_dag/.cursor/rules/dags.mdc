@@ -1,0 +1,13 @@
+---
+description: One DAG per module. A task body is the factory and run.
+globs: src/app/**/*.py
+alwaysApply: false
+---
+
+# DAGs and tasks
+
+One DAG per module: `dags/<dag_name>_dag.py`. `dags/__init__.py` defines no DAG and does not import the modules. A task body is the factory and `await task_runner.run()`. A task that publishes a value uses `return await task_runner.run()`. Aggregate passes the raw object: `return await task_runner.run(raw_object)`. A task that needs the DagRun id reads it with `get_current_context()` in the DAG module and passes `dag_run_id` to its factory.
+
+Import `dag`, `task`, and, when the body needs the DagRun id, `get_current_context` from `airflow.sdk`. No other layer imports `airflow`.
+
+A new task adds a config module and loader, a state file, a runner, a lifecycle factory, and a task id constant. Task modules in one DAG do not import each other.
