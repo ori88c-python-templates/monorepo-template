@@ -6,6 +6,8 @@ text that no log pipeline can parse.
 
 A task runner calls :func:`install_stdlib_log_bridge`. A FastAPI or FastMCP app does
 not: those processes attach handlers to named loggers and set ``propagate = False``.
+An Airflow task calls :func:`add_stdlib_log_handler`, which leaves Airflow's handlers
+and the root level in place.
 """
 
 import logging
@@ -29,3 +31,18 @@ def install_stdlib_log_bridge(logger: FilteringBoundLogger) -> None:
     root = logging.getLogger()
     root.addHandler(StdlibLogHandler(logger))
     root.setLevel(logging.WARNING)
+
+
+def add_stdlib_log_handler(logger: FilteringBoundLogger) -> None:
+    """Append a structured handler and leave the root's other handlers and level alone.
+
+    The handler's own level is ``WARNING``, so SDK ``INFO`` does not reach this stream
+    even when the root logger is more verbose. Existing handlers stay. That is what
+    keeps Airflow's socket handler, which the task UI reads, in place.
+
+    Args:
+        logger: Child logger named ``stdlib``. Closed over by the handler.
+    """
+    handler = StdlibLogHandler(logger)
+    handler.setLevel(logging.WARNING)
+    logging.getLogger().addHandler(handler)

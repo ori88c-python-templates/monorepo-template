@@ -1,6 +1,6 @@
 # shared-log-manager
 
-Injectable structured logging. One `LogManager` per process is built by the composition root and handed to whatever needs a logger. The class is not a singleton, and it never calls `structlog.configure()`.
+Injectable structured logging. One `LogManager` per process is built by the composition root and handed to whatever needs a logger. An Airflow task process builds its own manager. The class is not a singleton, and it never calls `structlog.configure()`.
 
 ## Table of Contents
 
@@ -11,13 +11,14 @@ Injectable structured logging. One `LogManager` per process is built by the comp
 
 ## Belongs here
 
-- `ProcessIdentity`. Abstract base with `env`, `instance`, and `app_version`. `instance` defaults to the host name. A subclass implements `extra_fields()` for the keys that category stamps, such as `app`. `resource_fields()` merges both and is what `LogManager` copies.
+- `ProcessIdentity`. Abstract base with `env`, `instance`, and `app_version`. `instance` defaults to the host name. A subclass implements `extra_fields()` for the keys that category stamps, such as `app`, or `dag_id` and `airflow_task`. `resource_fields()` merges both and is what `LogManager` copies.
 - `LogManager`. Construct it with a `LoggerConfig`, a `ProcessIdentity`, and a binary stream. The stream is required. This class does not choose stdout.
 - `get_child_logger(name)`. The name is the `context` field. Pass that child into the component. Do not keep a module-level logger.
 - Bridges that turn stdlib loggers into children of `LogManager`. They attach a handler to a logger name. They do not import FastAPI, FastMCP, or uvicorn.
   - `install_uvicorn_error_logging` and `install_uvicorn_access_logging`
   - `install_fastmcp_logging` for the stdlib logger named `fastmcp`. A FastAPI app simply does not call it.
   - `install_stdlib_log_bridge` for the root stdlib logger, at WARNING, recording `stdlib_logger`. A task runner calls it. A FastAPI or FastMCP app does not: their named bridges already set `propagate = False`.
+  - `add_stdlib_log_handler` appends the same handler and leaves existing root handlers and the root level in place. An Airflow task calls it so Airflow's own handlers stay.
   - `UvicornLogHandler`, `StdlibLogHandler`, and `UvicornAsgiExceptionFilter`
   - `make_asyncio_exception_handler` and `make_sys_excepthook`
 
@@ -35,7 +36,7 @@ Import from `shared_log_manager`:
 - `LogManager`
 - `ProcessIdentity`
 - `UvicornLogHandler`, `UvicornAsgiExceptionFilter`
-- `install_uvicorn_access_logging`, `install_uvicorn_error_logging`, `install_fastmcp_logging`, `install_stdlib_log_bridge`
+- `install_uvicorn_access_logging`, `install_uvicorn_error_logging`, `install_fastmcp_logging`, `install_stdlib_log_bridge`, `add_stdlib_log_handler`
 - `StdlibLogHandler`
 - `make_asyncio_exception_handler`, `make_sys_excepthook`
 
