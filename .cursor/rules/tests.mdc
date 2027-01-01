@@ -10,7 +10,7 @@ App tests live under `tests/unit/`, `tests/integration/`, or `tests/e2e/`. Insid
 
 Package tests are `tests/<module>/test_<feature>.py`. `shared_config` stays flat in `tests/unit/test_*.py`. Never let one file accumulate every test for a component.
 
-Do not add `tests/__init__.py` outside `shared_log_manager`. A second one collides during collection, because pytest treats every `tests` package as the same top-level name. `github_client` also must not gain `tests/github_client/__init__.py`: pytest would import that folder as `github_client`. Its fakes stay in `tests/fakes`, and that directory is the only `pythonpath` entry. Do not put `tests/` itself on `pythonpath` or on pyright `extraPaths`.
+Do not add `tests/__init__.py` outside `shared_log_manager`. A second one collides during collection, because pytest treats every `tests` package as the same top-level name. `github_client` also must not gain `tests/github_client/__init__.py`: pytest would import that folder as `github_client`. Fakes stay in `tests/fakes`. Those directories are the `pythonpath` entries: `packages/github_client/tests/fakes` and `packages/s3_client/tests/fakes`. Do not put `tests/` itself on `pythonpath` or on pyright `extraPaths`.
 
 Shared fixtures go in the nearest `conftest.py`. Do not copy a fixture into a second file when the parent conftest already provides it.
 

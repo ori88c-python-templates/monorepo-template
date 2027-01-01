@@ -28,7 +28,7 @@ Add `POSTGRES__<KEY>__DATABASE` to the consuming app `.env.example` in the same 
 
 Nothing runs Alembic from an app process.
 
-Compose has one migrate service per logical database. Add one only when an app uses a database that does not have one yet. Remove it only when no remaining app uses that database. Leave Redis, Postgres, and unrelated migrate services.
+Compose has one migrate service per logical database. Add one only when an app uses a database that does not have one yet. Remove it only when no remaining app uses that database. Leave Redis, Postgres, MinIO, and unrelated migrate services.
 
 The command is:
 

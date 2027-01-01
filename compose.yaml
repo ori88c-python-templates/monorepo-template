@@ -1,14 +1,21 @@
-# One Redis and one Postgres for local development. Run from the repository root:
+# One Redis, one Postgres, and one MinIO for local development. Run from the
+# repository root:
 #   docker compose up --build
+#
+# That command starts Redis, Postgres, MinIO, migrate services, and every HTTP
+# app you have added. A task runner or an Airflow DAG app is profiled and is
+# not started by `docker compose up`.
 #
 # No app ships with the template. `scaffold_scripts/add_app.py` creates one;
 # `.cursor/skills/scaffold-scripts/SKILL.md` describes the service to add here
 # for it, and the one-shot migrate service a logical database needs.
 #
 # Host processes keep 127.0.0.1 from the root .env. Containers override the
-# hostnames so they use the Compose network. Postgres creates feature_flags,
-# the logical database that `python/packages/feature_flags_db` owns. An app
-# service lists env_file: [.env, python/apps/<app>/.env].
+# hostnames so they use the Compose network: REDIS__HOST=redis,
+# POSTGRES__HOST=postgres, and OBJECT_STORAGE__ENDPOINT_URL=http://minio:9000.
+# Postgres creates feature_flags, the logical database that
+# `python/packages/feature_flags_db` owns. An app service lists
+# env_file: [.env, python/apps/<app>/.env].
 
 name: python-monorepo
 
@@ -41,5 +48,24 @@ services:
       timeout: 3s
       retries: 10
 
+  minio:
+    image: cgr.dev/chainguard/minio:latest@sha256:33c0bd052ced5ed23feb802e08c43dc241129ceeccec4182be87fdfb7cccfcf7
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${OBJECT_STORAGE__ACCESS_KEY_ID:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${OBJECT_STORAGE__SECRET_ACCESS_KEY:-minioadmin}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "mc alias set local http://127.0.0.1:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD && mc ready local"]
+      interval: 2s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
 volumes:
   postgres_data:
+  minio_data:

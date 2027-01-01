@@ -13,7 +13,7 @@ from rename_package import main as rename_main
 
 _DESCRIPTION = (
     "Production-grade Python monorepo template built around dependency injection "
-    "and zero global state. FastAPI, FastMCP, and task-runner blueprints share one "
+    "and zero global state. FastAPI, FastMCP, task-runner, and Airflow DAG blueprints share one "
     "workspace; structured logging, Prometheus, Kubernetes probes, and Alembic are "
     "written once."
 )

@@ -1,12 +1,14 @@
 [project]
 name = "monorepo-template"
 version = "1.3.0"
-description = "Production-grade Python monorepo template built around dependency injection and zero global state. FastAPI, FastMCP, and task-runner blueprints share one workspace; structured logging, Prometheus, Kubernetes probes, and Alembic are written once."
+description = "Production-grade Python monorepo template built around dependency injection and zero global state. FastAPI, FastMCP, task-runner, and Airflow DAG blueprints share one workspace; structured logging, Prometheus, Kubernetes probes, and Alembic are written once."
 requires-python = ">=3.14,<3.15"
 dependencies = [
+    "duckdb-client",
     "fastapi-middlewares",
     "feature-flags-db",
     "github-client",
+    "s3-client",
     "shared-config",
     "shared-distribution",
     "shared-log-manager",
@@ -21,9 +23,11 @@ package = false
 default-groups = ["dev"]
 
 [tool.uv.sources]
+duckdb-client = { workspace = true }
 fastapi-middlewares = { workspace = true }
 feature-flags-db = { workspace = true }
 github-client = { workspace = true }
+s3-client = { workspace = true }
 shared-distribution = { workspace = true }
 shared-config = { workspace = true }
 shared-log-manager = { workspace = true }
@@ -35,6 +39,7 @@ shared-redis = { workspace = true }
 [tool.uv.workspace]
 members = [
     "packages/config",
+    "packages/duckdb_client",
     "packages/middlewares",
     "packages/fastapi_middlewares",
     "packages/log_manager",
@@ -44,6 +49,7 @@ members = [
     "packages/feature_flags_db",
     "packages/github_client",
     "packages/distribution",
+    "packages/s3_client",
 ]
 
 [dependency-groups]
@@ -59,6 +65,7 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = [
     "packages/config/tests",
+    "packages/duckdb_client/tests",
     "packages/middlewares/tests",
     "packages/fastapi_middlewares/tests",
     "packages/log_manager/tests",
@@ -68,8 +75,9 @@ testpaths = [
     "packages/feature_flags_db/tests",
     "packages/github_client/tests",
     "packages/distribution/tests",
+    "packages/s3_client/tests",
 ]
-pythonpath = ["packages/github_client/tests/fakes"]
+pythonpath = ["packages/github_client/tests/fakes", "packages/s3_client/tests/fakes"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 markers = [
@@ -82,6 +90,8 @@ extend-exclude = ["_templates"]
 src = [
     "packages/config/src",
     "packages/config/tests",
+    "packages/duckdb_client/src",
+    "packages/duckdb_client/tests",
     "packages/middlewares/src",
     "packages/middlewares/tests",
     "packages/fastapi_middlewares/src",
@@ -101,6 +111,8 @@ src = [
     "packages/github_client/tests",
     "packages/distribution/src",
     "packages/distribution/tests",
+    "packages/s3_client/src",
+    "packages/s3_client/tests",
 ]
 
 [tool.ruff.format]
@@ -141,8 +153,10 @@ convention = "google"
 
 [tool.ruff.lint.isort]
 known-first-party = [
+    "duckdb_client",
     "fastapi_middlewares",
     "github_client",
+    "s3_client",
     "shared_config",
     "shared_distribution",
     "shared_log_manager",
@@ -159,6 +173,7 @@ known-first-party = [
 # Tests assert, shell out to a real interpreter, compare against literals, and raise inline to
 # produce a genuine traceback rather than abstracting the raise away (TRY301).
 "packages/config/tests/**/*.py" = ["S101", "S603", "PLR2004", "TRY301"]
+"packages/duckdb_client/tests/**/*.py" = ["S101", "S603", "PLR2004", "TRY301"]
 "packages/middlewares/tests/**/*.py" = ["S101", "S603", "PLR2004", "TRY301"]
 "packages/fastapi_middlewares/tests/**/*.py" = ["S101", "S603", "PLR2004", "TRY301"]
 "packages/log_manager/tests/**/*.py" = ["S101", "S603", "PLR2004", "TRY301"]
@@ -169,12 +184,15 @@ known-first-party = [
 "packages/github_client/tests/**/*.py" = ["S101", "S105", "S106", "S603", "PLR2004", "TRY301"]
 "packages/feature_flags_db/alembic/versions/*.py" = ["D", "ANN", "UP", "I"]
 "packages/distribution/tests/**/*.py" = ["S101", "S603", "PLR2004", "TRY301"]
+"packages/s3_client/tests/**/*.py" = ["S101", "S105", "S106", "S603", "PLR2004", "TRY301"]
 
 [tool.pyright]
 pythonVersion = "3.14"
 include = [
     "packages/config/src",
     "packages/config/tests",
+    "packages/duckdb_client/src",
+    "packages/duckdb_client/tests",
     "packages/middlewares/src",
     "packages/middlewares/tests",
     "packages/fastapi_middlewares/src",
@@ -194,9 +212,12 @@ include = [
     "packages/github_client/tests",
     "packages/distribution/src",
     "packages/distribution/tests",
+    "packages/s3_client/src",
+    "packages/s3_client/tests",
 ]
 extraPaths = [
     "packages/config/src",
+    "packages/duckdb_client/src",
     "packages/middlewares/src",
     "packages/fastapi_middlewares/src",
     "packages/log_manager/src",
@@ -208,6 +229,7 @@ extraPaths = [
     "packages/github_client/src",
     "packages/distribution/src",
     "packages/distribution/tests",
+    "packages/s3_client/src",
 ]
 venvPath = "."
 venv = ".venv"
@@ -221,3 +243,7 @@ reportMissingTypeStubs = true
 [[tool.pyright.executionEnvironments]]
 root = "packages/github_client/tests"
 extraPaths = ["packages/github_client/src", "packages/github_client/tests/fakes"]
+
+[[tool.pyright.executionEnvironments]]
+root = "packages/s3_client/tests"
+extraPaths = ["packages/s3_client/src", "packages/s3_client/tests/fakes"]

@@ -1,0 +1,28 @@
+[project]
+name = "s3-client"
+version = "1.0.0"
+description = "S3-compatible object-storage client. Not for every app: the boto3 dependency stays here."
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+license = "MIT"
+dependencies = [
+    "boto3~=1.45.5",
+    "shared-config",
+    "structlog~=26.1.0",
+]
+
+[tool.uv.sources]
+shared-config = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "boto3-stubs[s3]>=1.45.5",
+    "testcontainers[minio]~=4.15.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "s3_client"
