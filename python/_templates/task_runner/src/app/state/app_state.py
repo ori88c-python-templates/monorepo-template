@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass
 
-from github_client import GithubAdapter, GithubClient
 from app.services import CsvReportWriter
+from github_client import GithubAdapter, GithubClient
 from shared_log_manager import LogManager
 
 
@@ -29,7 +29,8 @@ class AppServices:
     """Business services, each constructed with the clients and child logger it needs.
 
     A service never reaches for a client; the composition root hands it the ones
-    it declared. This is everything the ``TaskRunner`` receives.
+    it declared. ``TaskRunner`` receives these services and the search config, never
+    clients.
     """
 
     github_adapter: GithubAdapter
@@ -40,10 +41,11 @@ class AppServices:
 class AppState:
     """Everything created at startup and shared for the lifetime of one run.
 
-    Built and owned by the composition root; only ``services`` is handed to the
-    ``TaskRunner``. Frozen and slotted on purpose: freezing stops anything from swapping a
-    dependency mid-run, and slots turn a typo'd attribute into an ``AttributeError`` at the
-    assignment rather than a silently ignored write.
+    Built and owned by the composition root; ``services`` is handed to the
+    ``TaskRunner`` with the search config. Frozen and slotted on purpose: freezing
+    stops anything from swapping a dependency mid-run, and slots turn a typo'd
+    attribute into an ``AttributeError`` at the assignment rather than a silently
+    ignored write.
 
     Attributes:
         clients: Connections to external resources.

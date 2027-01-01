@@ -6,7 +6,7 @@ import pytest
 from fake_github_search import MakeClient
 
 from github_client import GithubClient
-from shared_config import GithubClientConfig
+from shared_config import GithubConnectionConfig
 from shared_log_manager import LogManager
 from shared_log_manager.testing import read_records
 
@@ -35,7 +35,7 @@ def test_app_name_must_be_an_identifier(log_manager: LogManager) -> None:
     """The user agent is the app directory name, not a hyphenated distribution name."""
     with pytest.raises(ValueError, match="app name"):
         GithubClient(
-            GithubClientConfig(),
+            GithubConnectionConfig(),
             log_manager.get_child_logger("GithubClient"),
             "github-report",
         )

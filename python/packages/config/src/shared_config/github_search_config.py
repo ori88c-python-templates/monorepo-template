@@ -1,9 +1,9 @@
-"""Settings for talking to GitHub. The CSV path stays in the app."""
+"""Settings for searching one GitHub organization's repositories."""
 
 from pathlib import Path
 from typing import Final, Self
 
-from pydantic import BaseModel, Field, HttpUrl, SecretStr, model_validator
+from pydantic import BaseModel, Field, HttpUrl, model_validator
 
 from shared_config.loading import DISCOVER_ENV_FILES, DiscoverEnvFiles, load_app_resource
 
@@ -11,11 +11,11 @@ _GITHUB_HOST: Final = "github.com"
 _RESOURCE: Final = "GITHUB"
 
 
-class GithubClientConfig(BaseModel):
-    """Which organization to query, and how to authenticate to GitHub.
+class GithubSearchConfig(BaseModel):
+    """Which organization to query, and how many repositories to keep.
 
-    The output directory of a report is not here. That setting belongs to the
-    app that writes the file.
+    Connection settings live on
+    :class:`~shared_config.github_connection_config.GithubConnectionConfig`.
 
     Attributes:
         ORG_URL: Browser URL of the organization, e.g. ``https://github.com/microsoft``.
@@ -23,17 +23,10 @@ class GithubClientConfig(BaseModel):
             address bar; the login is derived by ``ORG_NAME``.
         REPOS_LIMIT: How many of the most-starred repositories to present. Capped at
             100, the Search API's page size, so the report is exactly one request.
-        TOKEN: Optional personal access token. Unauthenticated search allows 10
-            requests a minute, authenticated 30. Never logged.
-        REQUEST_TIMEOUT_SECONDS: httpx2 timeout for every GitHub request. ``githubkit``
-            defaults to no timeout at all, which would let a stalled connection hang the
-            run forever.
     """
 
     ORG_URL: HttpUrl = HttpUrl("https://github.com/microsoft")
     REPOS_LIMIT: int = Field(default=4, ge=1, le=100)
-    TOKEN: SecretStr | None = None
-    REQUEST_TIMEOUT_SECONDS: int = Field(default=10, ge=1)
 
     @model_validator(mode="after")
     def _require_organization_url(self) -> Self:
@@ -49,12 +42,13 @@ class GithubClientConfig(BaseModel):
         if self.ORG_URL.host != _GITHUB_HOST:
             message = f"GITHUB__ORG_URL must point at {_GITHUB_HOST}."
             raise ValueError(message)
-        if not self._path_segments():
+        path_segments = self._path_segments()
+        if not path_segments:
             message = (
                 f"GITHUB__ORG_URL must name an organization, e.g. https://{_GITHUB_HOST}/microsoft."
             )
             raise ValueError(message)
-        if len(self._path_segments()) > 1:
+        if len(path_segments) > 1:
             message = "GITHUB__ORG_URL must be an organization URL, not a repository URL."
             raise ValueError(message)
         return self
@@ -81,12 +75,12 @@ class GithubClientConfig(BaseModel):
         return [segment for segment in path.split("/") if segment]
 
 
-def load_github_client_config(
+def load_github_search_config(
     app_name: str,
     *,
     env_file: Path | DiscoverEnvFiles | None = DISCOVER_ENV_FILES,
-) -> GithubClientConfig:
-    """Load ``GITHUB__*`` for ``app_name``.
+) -> GithubSearchConfig:
+    """Load ``GITHUB__ORG_URL`` and ``GITHUB__REPOS_LIMIT`` for ``app_name``.
 
     Discovery reads the chosen env files from disk.
 
@@ -99,11 +93,11 @@ def load_github_client_config(
             process environment wins over every file.
 
     Returns:
-        Validated GitHub settings. Unset fields keep the demo defaults.
+        Validated search settings. Unset fields keep the demo defaults.
 
     Raises:
         ValueError: If ``app_name`` is not a lowercase identifier.
         ValidationError: If a value is invalid.
         FileNotFoundError: If ``env_file`` cannot be resolved.
     """
-    return load_app_resource(GithubClientConfig, app_name, _RESOURCE, env_file=env_file)
+    return load_app_resource(GithubSearchConfig, app_name, _RESOURCE, env_file=env_file)

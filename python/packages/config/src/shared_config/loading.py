@@ -321,9 +321,11 @@ def load_app_resource[T: BaseModel](
 ) -> T:
     """Validate an app-owned model from ``<RESOURCE>__*``.
 
-    Named loaders such as :func:`shared_config.logger_config.create_logger_config`
-    stay the API for shared resources. An app calls this for a model that lives
-    in that app or in a client package, so the env file rules are not copied.
+    Named loaders such as :func:`shared_config.logger_config.create_logger_config`,
+    :func:`shared_config.github_connection_config.load_github_connection_config`,
+    and :func:`shared_config.object_storage_config.load_object_storage_config`
+    stay the API for models this package owns. An app calls this for a model
+    that lives in that app, so the env file rules are not copied.
     Discovery reads the root and app env files from disk.
 
     Args:

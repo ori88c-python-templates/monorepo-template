@@ -6,7 +6,7 @@ import pytest
 from pydantic import SecretStr
 
 from github_client import GithubClient
-from shared_config import load_github_client_config
+from shared_config import load_github_connection_config
 from shared_log_manager import LogManager
 
 pytestmark = pytest.mark.integration
@@ -25,11 +25,10 @@ async def test_search_returns_repos_in_non_increasing_star_order(
     ``GITHUB_TOKEN`` is set, the test uses it. Otherwise the search is
     unauthenticated.
     """
-    config = load_github_client_config(_APP_NAME, env_file=None)
+    config = load_github_connection_config(_APP_NAME, env_file=None)
     token = os.environ.get("GITHUB_TOKEN")
     if config.TOKEN is None and token:
         config = config.model_copy(update={"TOKEN": SecretStr(token)})
-    config = config.model_copy(update={"REPOS_LIMIT": _LIMIT})
     client = GithubClient(
         config,
         log_manager.get_child_logger("GithubClient"),

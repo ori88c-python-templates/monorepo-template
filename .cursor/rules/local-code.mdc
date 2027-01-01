@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Local code
 
-A name states the hidden assumption: what a dict maps, which way a list is ordered, what a loop walks, and what a comment would have said. A nested loop becomes its own function. Filenames are `file-naming.mdc`.
+A name states the hidden assumption: what a dict maps, which way a list is ordered, what a loop walks, and what a comment would have said. A nested loop becomes its own function. A nested loop whose inner body only yields is allowed. Filenames are `file-naming.mdc`.
 
 ## Dicts
 
@@ -78,6 +78,15 @@ def _process_identities(account: Account) -> None:
 
 for account in accounts:
     _process_identities(account)
+```
+
+The inner loop may stay nested when it only re-yields items and does not process, filter, or call another function.
+
+```python
+# ALLOWED - the inner loop only yields
+for page in pages:
+    for issue in page:
+        yield issue
 ```
 
 ## Long conditions

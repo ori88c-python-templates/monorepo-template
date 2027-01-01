@@ -1,4 +1,4 @@
-"""Where this app writes the CSV. GitHub settings live in ``github_client``."""
+"""Where this app writes the CSV. GitHub settings live in ``shared_config``."""
 
 from datetime import UTC, datetime
 from pathlib import Path

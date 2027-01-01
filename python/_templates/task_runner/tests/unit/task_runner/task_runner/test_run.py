@@ -4,10 +4,11 @@ from collections.abc import Sequence
 from io import BytesIO
 from unittest.mock import AsyncMock
 
-from github_client import GithubAdapter, GithubRepoInfo
 from app.services import CsvReportWriter
 from app.state import AppServices
 from app.task_runner import TaskRunner
+from github_client import GithubAdapter, GithubRepoInfo
+from shared_config import GithubSearchConfig
 from shared_log_manager import LogManager
 from shared_log_manager.testing import read_records
 
@@ -23,13 +24,19 @@ async def test_run_passes_the_adapter_result_to_the_writer(
     """The writer's argument is exactly the adapter's return value, after it."""
     order: list[str] = []
     written: list[Sequence[GithubRepoInfo]] = []
+    received_search: list[GithubSearchConfig] = []
+    github_search = GithubSearchConfig()
 
-    async def get_popular_repos() -> list[GithubRepoInfo]:
+    async def get_popular_repos(config: GithubSearchConfig) -> list[GithubRepoInfo]:
         """Record that the adapter ran, then return the canned list.
+
+        Args:
+            config: Search settings the runner must pass through.
 
         Returns:
             The repositories the writer must receive.
         """
+        received_search.append(config)
         order.append("adapter")
         return _REPOS
 
@@ -48,12 +55,14 @@ async def test_run_passes_the_adapter_result_to_the_writer(
     writer.write.side_effect = write
     task_runner = TaskRunner(
         AppServices(github_adapter=adapter, csv_report_writer=writer),
+        github_search,
         log_manager.get_child_logger("TaskRunner"),
     )
 
     await task_runner.run()
 
     assert order == ["adapter", "writer"]
+    assert received_search == [github_search]
     assert written == [_REPOS]
     records = read_records(sink)
     assert [record["msg"] for record in records] == [

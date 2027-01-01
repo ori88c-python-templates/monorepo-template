@@ -1,45 +1,47 @@
-"""Translate GitHub search results into repository records."""
+"""Translate GitHub search results and issue listings into records."""
 
+from datetime import UTC, datetime
 from typing import Final
 
 from githubkit.exception import RequestFailed
+from githubkit.utils import Unset
 from structlog.typing import FilteringBoundLogger
 
 from github_client.github_adapter_errors import GithubOrganizationNotFoundError
 from github_client.github_client import GithubClient
+from github_client.github_issue_info import GithubIssueInfo
 from github_client.github_repo_info import GithubRepoInfo
-from shared_config import GithubClientConfig
+from shared_config import GithubIssuesConfig, GithubSearchConfig
 
 _ORGANIZATION_NOT_FOUND_STATUS: Final = 422
 
 
 class GithubAdapter:
-    """Fetch the most-starred repositories of the configured organization.
+    """Fetch search results or repository issues through one GitHub client.
 
-    Knows the GitHub-specific shape (search items, the 422-for-unknown-org convention)
-    so the caller never has to.
+    Knows the GitHub-specific shape (search items, the 422-for-unknown-org convention,
+    pull requests mixed into the issue listing) so the caller never has to.
     """
 
     def __init__(
         self,
         github_client: GithubClient,
-        config: GithubClientConfig,
         logger: FilteringBoundLogger,
     ) -> None:
-        """Store the client, the org and limit, and the injected logger.
+        """Store the client and the injected logger.
 
         Args:
             github_client: Already-started client that talks to GitHub.
-            config: Which organization and how many repositories to fetch. Read here
-                rather than passed per call because a run reports on one org.
             logger: Child logger named after this class.
         """
         self._github_client: Final = github_client
-        self._config: Final = config
         self._logger: Final = logger
 
-    async def get_popular_repos(self) -> list[GithubRepoInfo]:
+    async def get_popular_repos(self, config: GithubSearchConfig) -> list[GithubRepoInfo]:
         """Return the configured organization's most-starred public repositories.
+
+        Args:
+            config: Which organization and how many repositories to fetch.
 
         Returns:
             One record per repository, already in descending star order. Empty when
@@ -50,11 +52,11 @@ class GithubAdapter:
                 or it is not visible.
             RequestFailed: If GitHub rejects the request for any other reason.
         """
-        org = self._config.ORG_NAME
+        org = config.ORG_NAME
         try:
             items = await self._github_client.search_repositories_by_stars(
                 org,
-                self._config.REPOS_LIMIT,
+                config.REPOS_LIMIT,
             )
         except RequestFailed as exc:
             if exc.response.status_code == _ORGANIZATION_NOT_FOUND_STATUS:
@@ -76,3 +78,95 @@ class GithubAdapter:
             count=len(repos),
         )
         return repos
+
+    async def get_issues(self, config: GithubIssuesConfig) -> list[GithubIssueInfo]:
+        """Return up to ``MAX_ISSUES`` issues, newest creation time first.
+
+        Pull requests are skipped and do not count toward the limit. Pagination stops
+        once that many issues have been kept, or once ``MAX_PAGES`` pages have been
+        read. A short listing is returned as it is.
+
+        Args:
+            config: Which repository and how many issues to keep.
+
+        Returns:
+            One record per kept issue, newest first. Empty when the listing ends
+            before ``MAX_ISSUES`` issues remain after pull requests are skipped.
+
+        Raises:
+            githubkit.exception.RequestFailed: If GitHub rejects a page.
+        """
+        owner = config.OWNER
+        repo = config.REPO
+        issues: list[GithubIssueInfo] = []
+        listed_issues = self._github_client.iter_issues(
+            owner,
+            repo,
+            max_pages=config.MAX_PAGES,
+        )
+        async for item in listed_issues:
+            if _is_pull_request(item.pull_request):
+                continue
+            issues.append(
+                GithubIssueInfo(
+                    issue_number=item.number,
+                    created_at=_as_utc(item.created_at),
+                    state=item.state,
+                    comments=item.comments,
+                    labels=tuple(_label_name(label) for label in item.labels),
+                )
+            )
+            if len(issues) >= config.MAX_ISSUES:
+                break
+
+        self._logger.info(
+            "github_adapter.issues.fetched",
+            owner=owner,
+            repo=repo,
+            count=len(issues),
+        )
+        return issues
+
+
+def _is_pull_request(pull_request: object) -> bool:
+    """Return whether an issue-listing entry is a pull request.
+
+    Args:
+        pull_request: The SDK's ``pull_request`` field. Absent entries are ``Unset``
+            or ``None``. A pull request carries an object.
+
+    Returns:
+        True when the entry should be skipped.
+    """
+    return pull_request is not None and not isinstance(pull_request, Unset)
+
+
+def _as_utc(created_at: datetime) -> datetime:
+    """Return ``created_at`` as an aware UTC timestamp.
+
+    Args:
+        created_at: The timestamp GitHub returned. Naive values are treated as UTC.
+
+    Returns:
+        The same moment with ``tzinfo`` set to UTC.
+    """
+    if created_at.tzinfo is None:
+        return created_at.replace(tzinfo=UTC)
+    return created_at.astimezone(UTC)
+
+
+def _label_name(label: object) -> str:
+    """Return the display name of one label.
+
+    Args:
+        label: A label name, or an SDK label object with a ``name`` attribute.
+
+    Returns:
+        The label name.
+    """
+    if isinstance(label, str):
+        return label
+    name = getattr(label, "name", None)
+    if isinstance(name, str):
+        return name
+    return str(label)

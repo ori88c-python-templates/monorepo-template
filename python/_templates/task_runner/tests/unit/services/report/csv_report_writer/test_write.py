@@ -3,8 +3,8 @@
 from io import BytesIO
 from pathlib import Path
 
-from github_client import GithubRepoInfo
 from app.services import CsvReportWriter
+from github_client import GithubRepoInfo
 from shared_log_manager import LogManager
 from shared_log_manager.testing import read_records
 

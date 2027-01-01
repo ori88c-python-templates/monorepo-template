@@ -102,7 +102,7 @@ class LifecycleManager:
         """Build and start everything the run needs, yield the runner, then tear it down.
 
         The ``TaskRunner`` is built only after every client has started. ``AppState`` stays
-        inside this method: the runner receives the services and nothing else.
+        inside this method: the runner receives the services and the search config.
 
         Teardown runs however the block ends: a normal exit, an exception, a failed
         startup, Ctrl+C, or SIGTERM, which then surfaces as ``SystemExit(143)``. The
@@ -131,6 +131,7 @@ class LifecycleManager:
                 await self._init_by_topological_order(app_state)
                 yield TaskRunner(
                     app_state.services,
+                    self._app_config.github_search,
                     self._log_manager.get_child_logger(_TASK_RUNNER_LOGGER_NAME),
                 )
             finally:
@@ -174,7 +175,7 @@ class LifecycleManager:
 
         clients = AppClients(
             github=GithubClient(
-                self._app_config.github,
+                self._app_config.github_connection,
                 self._log_manager.get_child_logger(_GITHUB_CLIENT_LOGGER_NAME),
                 APP_NAME,
                 github=self._github,
@@ -183,7 +184,6 @@ class LifecycleManager:
         services = AppServices(
             github_adapter=GithubAdapter(
                 clients.github,
-                self._app_config.github,
                 self._log_manager.get_child_logger(_GITHUB_ADAPTER_LOGGER_NAME),
             ),
             csv_report_writer=CsvReportWriter(

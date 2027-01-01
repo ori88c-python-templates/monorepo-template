@@ -15,6 +15,7 @@ _OWNED_PREFIXES: tuple[str, ...] = (
     "MCP__",
     "GITHUB__",
     "GITHUB_REPORT__",
+    "OBJECT_STORAGE__",
     "MONOREPO_ROOT",
 )
 

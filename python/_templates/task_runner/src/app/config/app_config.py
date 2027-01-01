@@ -8,11 +8,13 @@ from app.config.app_consts import APP_NAME
 from app.config.github_report_config import GithubReportConfig, load_github_report_config
 from shared_config import (
     Environment,
-    GithubClientConfig,
+    GithubConnectionConfig,
+    GithubSearchConfig,
     LoggerConfig,
     create_logger_config,
     load_environment,
-    load_github_client_config,
+    load_github_connection_config,
+    load_github_search_config,
     validate_logger_for_environment,
 )
 from shared_config.loading import DISCOVER_ENV_FILES, DiscoverEnvFiles
@@ -27,13 +29,15 @@ class AppConfig(BaseModel):
     Attributes:
         ENV: The deployment environment.
         logger: Structured logging settings.
-        github: GitHub organization, token, and timeout.
+        github_connection: GitHub token and timeout.
+        github_search: Organization and repository limit.
         github_report: Directory the CSV is written into.
     """
 
     ENV: Environment
     logger: LoggerConfig
-    github: GithubClientConfig
+    github_connection: GithubConnectionConfig
+    github_search: GithubSearchConfig
     github_report: GithubReportConfig
 
 
@@ -62,7 +66,8 @@ def load_app_config(
     config = AppConfig(
         ENV=load_environment(app_name=APP_NAME, env_file=env_file),
         logger=create_logger_config(APP_NAME, env_file=env_file),
-        github=load_github_client_config(APP_NAME, env_file=env_file),
+        github_connection=load_github_connection_config(APP_NAME, env_file=env_file),
+        github_search=load_github_search_config(APP_NAME, env_file=env_file),
         github_report=load_github_report_config(APP_NAME, env_file=env_file),
     )
     validate_logger_for_environment(config.ENV, config.logger, app_name=APP_NAME)
