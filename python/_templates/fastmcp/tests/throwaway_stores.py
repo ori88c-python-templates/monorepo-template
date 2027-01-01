@@ -4,6 +4,7 @@ Not pytest fixtures: :func:`start_throwaway_stores` is a context manager
 ``tests/conftest.py`` turns into ``throwaway_stores``.
 """
 
+import os
 from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Final, NamedTuple
@@ -28,8 +29,9 @@ class ThrowawayStores(NamedTuple):
 def start_throwaway_stores() -> Generator[ThrowawayStores]:
     """Start Redis 7, then tear it down.
 
-    A random host port avoids Compose on ``127.0.0.1:6379``. Host is always
-    loopback IPv4 so Windows Docker Desktop does not stall on IPv6.
+    A random host port avoids Compose on ``127.0.0.1:6379``. Host is
+    loopback IPv4 so Windows Docker Desktop does not stall on IPv6, unless
+    ``TESTCONTAINERS_HOST_OVERRIDE`` names the Docker host.
 
     Yields:
         Config pointed at the running container, not Compose.
@@ -57,11 +59,23 @@ def _redis_config(redis: RedisContainer) -> RedisConfig:
         redis: Started Testcontainers Redis.
 
     Returns:
-        Unauthenticated settings using IPv4 loopback.
+        Unauthenticated settings using the reachable Docker host.
     """
     return RedisConfig(
-        HOST=_LOOPBACK_HOST,
+        HOST=_store_host(),
         PORT=int(redis.get_exposed_port(redis.port)),
         DB=0,
         USE_TLS=False,
     )
+
+
+def _store_host() -> str:
+    """Return the host that reaches a published Testcontainers port.
+
+    Returns:
+        ``TESTCONTAINERS_HOST_OVERRIDE`` when set, otherwise IPv4 loopback.
+    """
+    override = os.environ.get("TESTCONTAINERS_HOST_OVERRIDE")
+    if override:
+        return override
+    return _LOOPBACK_HOST
