@@ -1,14 +1,14 @@
 ---
-description: Zero global state. Only lifecycle and main construct the graph.
+description: Zero global state. Only lifecycle, main, and Airflow task factories construct the graph.
 globs: python/**/*.py
 alwaysApply: false
 ---
 
 # Invariants
 
-`lifecycle/` is the composition root. `main.py` constructs `AppConfig` and `LifecycleManager` only.
+`lifecycle/` is the composition root. HTTP, MCP, and task-runner apps construct `AppConfig` and `LifecycleManager` in `main.py` only. An Airflow task factory constructs that task's config and `LifecycleManager`.
 
-Everywhere else, take clients, services, and loggers on `__init__`. Do not construct `AppConfig`, a client, a service, or `LogManager` there.
+Everywhere else, take clients, services, and loggers on `__init__`. Do not construct `AppConfig`, a task config, a client, a service, or `LogManager` there.
 
 No module-level I/O objects and no `structlog.configure()`. `LogManager` requires the stream and does not default it. When the stream argument is omitted, `LifecycleManager` passes `sys.stdout.buffer`.
 

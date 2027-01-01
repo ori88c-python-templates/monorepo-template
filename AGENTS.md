@@ -50,9 +50,20 @@ Category rules live under [`python/_templates/task_runner/.cursor/rules/`](pytho
 - Before adding, changing, or reviewing task-runner tests, read [tests](python/_templates/task_runner/.cursor/rules/tests.mdc).
 - Before adding or changing task-runner configuration, read [configuration](python/_templates/task_runner/.cursor/rules/config.mdc).
 
+## Airflow DAG blueprint
+
+Category rules live under [`python/_templates/airflow_dag/.cursor/rules/`](python/_templates/airflow_dag/.cursor/rules/).
+
+- Before any Airflow DAG change, read [architecture](python/_templates/airflow_dag/.cursor/rules/architecture.mdc).
+- Before adding a logger or a log call in an Airflow DAG app, read [logging](python/_templates/airflow_dag/.cursor/rules/logging.mdc).
+- Before adding, changing, or reviewing Airflow DAG tests, read [tests](python/_templates/airflow_dag/.cursor/rules/tests.mdc).
+- Before adding or changing Airflow DAG configuration, read [configuration](python/_templates/airflow_dag/.cursor/rules/config.mdc).
+- Before adding or changing a DAG module or a task body, read [DAGs and tasks](python/_templates/airflow_dag/.cursor/rules/dags.mdc).
+- Before changing the Airflow image, read [images](python/_templates/airflow_dag/.cursor/rules/images.mdc).
+
 ## Skills
 
 - Before adding, renaming, or deleting an app or a shared package, read [scaffold scripts](.cursor/skills/scaffold-scripts/SKILL.md).
 - Before adding or changing a logical database, its Alembic history, or its Compose migrate service, read [Alembic](.cursor/skills/alembic/SKILL.md).
 - Before adding a client, adapter, or service, or moving one between an app and `python/packages/`, read [client packages](.cursor/skills/client-packages/SKILL.md).
-- Before adding a fourth app category, read [add app category](.cursor/skills/add-app-category/SKILL.md).
+- Before adding another app category, read [add app category](.cursor/skills/add-app-category/SKILL.md).

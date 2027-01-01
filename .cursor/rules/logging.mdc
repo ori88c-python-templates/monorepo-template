@@ -28,8 +28,8 @@ class UsersService:
 users_service = UsersService(log_manager.get_child_logger("UsersService"))
 ```
 
-Never `structlog.configure()`, `logging.getLogger(__name__)`, a module-level logger, or a component that constructs `LogManager`. `bound_contextvars` is allowed: the `with` block unbinds the fields. Do not log `correlation_id` or any `ProcessIdentity` field as a call-site kwarg; the manager stamps those keys. Current blueprints stamp `env`, `app`, `instance`, and `app.version`. Do not log a `SecretStr`, a `.get_secret_value()` result, or an assembled DSN.
+Never `structlog.configure()`, `logging.getLogger(__name__)`, a module-level logger, or a component that constructs `LogManager`. `bound_contextvars` is allowed: the `with` block unbinds the fields. Do not log `correlation_id` or any `ProcessIdentity` field as a call-site kwarg; the manager stamps those keys. Current blueprints stamp `env`, `instance`, and `app.version`. FastAPI, FastMCP, and task-runner blueprints also stamp `app`. An Airflow DAG blueprint stamps `dag_id` and `airflow_task`. Do not log a `SecretStr`, a `.get_secret_value()` result, or an assembled DSN.
 
 The message is a short lowercase dotted event name (`"redis.connect.failed"`), never an f-string. Variable data goes in kwargs. Use `.exception(...)` inside `except`. Uncaught hooks use `.error(..., exc_info=exc)` because they are not inside the original `except`.
 
-Which process hooks an app installs, and how a route or a primitive gets its logger, is that template's `logging.mdc`.
+Which process hooks an app installs, and how a route, a primitive, a task runner, or an Airflow task gets its logger, is that template's `logging.mdc`.

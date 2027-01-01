@@ -6,11 +6,11 @@
 [![Image](https://github.com/ori88c-python-templates/monorepo-template/actions/workflows/image.yml/badge.svg)](https://github.com/ori88c-python-templates/monorepo-template/actions/workflows/image.yml)
 [![Audit](https://github.com/ori88c-python-templates/monorepo-template/actions/workflows/audit.yml/badge.svg)](https://github.com/ori88c-python-templates/monorepo-template/actions/workflows/audit.yml)
 
-Production-grade Python monorepo template where every app, whatever its kind, is built around **dependency injection** and **zero global state**. Each app has one composition root (`LifecycleManager`) that wires clients, services, and loggers, so tests inject dependencies instead of monkeypatching in retrospect, which boosts predictability and avoids undesired side effects.
+Production-grade Python monorepo template where every app, whatever its kind, is built around **dependency injection** and **zero global state**. Each app has a composition root (`LifecycleManager`) that wires clients, services, and loggers, so tests inject dependencies instead of monkeypatching in retrospect, which boosts predictability and avoids undesired side effects. An Airflow DAG app has one composition root per task, as an Airflow task has the properties of a standalone app.
 
 Shared infrastructure lives once in shared packages: reusable components such as `LogManager`, a database schema more than one app can use (`feature_flags_db`), and `RedisClient`.
 
-Three blueprints ship, descended from the [FastAPI](https://github.com/ori88c-python-templates/fastapi-polyrepo-template), [FastMCP](https://github.com/ori88c-python-templates/fastmcp-polyrepo-template), and [task runner](https://github.com/ori88c-python-templates/task-runner-template) polyrepo templates; scaffold scripts stamp them out, AI rules and skills (for Claude, Cursor, Codex, and other AI-assisted IDEs) keep the conventions, and CI runs only the tests a change affects.
+Four blueprints ship, descended from the [FastAPI](https://github.com/ori88c-python-templates/fastapi-polyrepo-template), [FastMCP](https://github.com/ori88c-python-templates/fastmcp-polyrepo-template), [task runner](https://github.com/ori88c-python-templates/task-runner-template), and [Airflow DAG](https://github.com/ori88c-python-templates/airflow-dag-template) polyrepo templates; scaffold scripts stamp them out, AI rules and skills (for Claude, Cursor, Codex, and other AI-assisted IDEs) keep the conventions, and CI runs only the tests a change affects.
 
 ## Table of Contents
 
@@ -36,15 +36,15 @@ Three blueprints ship, descended from the [FastAPI](https://github.com/ori88c-py
 
 ## Highlights
 
-- **Dependency injection, zero global state, in every category** 🧩: Every component takes dependencies in `__init__`; each app's `LifecycleManager` (the composition root) constructs the clients, services, and loggers and wires them. `main.py` only builds `AppConfig` and that manager. No module-level config, logger, or client anywhere in the tree.
-- **Three-layer import DAG, enforced per app** 🧭: Protocol surface (HTTP via FastAPI, MCP via FastMCP), services (`FeatureFlagService`, `UserNotesService`), and injected clients (`PostgresClient`, `GithubClient`) stay loosely coupled so a service is tested without the framework and a client without a route. Each app carries an [import-linter](https://import-linter.readthedocs.io/) contract; the lint workflow runs it for every installed app.
-- **Shared packages instead of copies** 📦: Config loaders, structured logging, middleware, Redis, Postgres, Prometheus, and the installed-version helper are written once under `python/packages/`. An app imports them and keeps only its own business logic.
-- **Blueprints plus scaffold scripts** 🏗️: `python/_templates/` holds one blueprint per category. You can add a blueprint of your own, such as an Airflow blueprint. `scaffold_scripts/` adds, renames, and deletes apps and packages, registers them in the workspace, and runs `uv lock`. No cookiecutter.
+- **Dependency injection, zero global state, in every category** 🧩: Every component takes dependencies in `__init__`; each app's `LifecycleManager` (the composition root) constructs the clients, services, and loggers and wires them. HTTP, MCP, and task-runner apps build `AppConfig` and that manager in `main.py`. An Airflow DAG app has one composition root per task and no `main.py`, as an Airflow task has the properties of a standalone app. No module-level config, logger, or client anywhere in the tree.
+- **One-directional import DAG, enforced per app** 🧭: Protocol surface (HTTP via FastAPI, MCP via FastMCP, a task runner, or Airflow tasks in `dags/`), services (`FeatureFlagService`, `UserNotesService`, `CsvReportWriter`, `IssueCsvWriter`), and injected clients (`PostgresClient`, `GithubClient`, `S3Client`) stay loosely coupled so a service is tested without the framework and a client without a route, a DAG task, or a runner. Each app carries an [import-linter](https://import-linter.readthedocs.io/) contract; the lint workflow runs it for every installed app.
+- **Shared packages instead of copies** 📦: Config loaders, structured logging, middleware, Redis, Postgres, Prometheus, GitHub, S3, DuckDB, and the installed-version helper are written once under `python/packages/`. An app imports them and keeps only its own business logic.
+- **Blueprints plus scaffold scripts** 🏗️: `python/_templates/` holds one blueprint per category. You can add a blueprint of your own. `scaffold_scripts/` adds, renames, and deletes apps and packages, registers them in the workspace, and runs `uv lock`. No cookiecutter.
 - **Smart tests CI** 🎯: The Tests workflow reads the workspace dependency graph and runs only the packages and apps a change affects. A package change selects that package and everything that depends on it; an app change selects that app only. Each app suite (unit, integration, e2e) is its own job, so durations are visible.
 - **Blueprints tested in CI** 🧱: On every change to a blueprint, a shared package, or the scaffold scripts, the Blueprints workflow scaffolds a fresh app from each category and runs ruff (check and format), pyright, and lint-imports against it. Each existing suite (unit, integration, e2e) is its own job, so durations are visible.
-- **Layered config, one lock, one venv, one Compose stack** 🔗: A single uv workspace under `python/`, a shared root `.env` plus one `.env` per app, and one `compose.yaml` that starts Redis and Postgres. HTTP apps and migrate services are added after `add_app.py`.
+- **Layered config, one lock, one venv, one Compose stack** 🔗: A single uv workspace under `python/`, a shared root `.env` plus one `.env` per app, and one `compose.yaml` that starts Redis, Postgres, and MinIO. HTTP apps, profiled task-runner and Airflow services, and migrate services are added after `add_app.py`.
 - **AI rules and skills that keep the conventions** 🤖: [`AGENTS.md`](AGENTS.md) is the index an agent reads first. Root rules cover every Python file; blueprint rules cover what one category does differently. Skills document the scaffold scripts, Alembic, client packages, and adding a new template category, so AI-assisted edits copy this architecture instead of inventing one.
-- **Production-shaped ops** 🚢: Non-root multi-stage images built from one context, Kubernetes probes and a Prometheus scrape on HTTP apps (including `asyncio_event_loop_lag_seconds`, so a blocked loop is a different signal from slow HTTP), Alembic out of band, and a task-runner shape for jobs.
+- **Production-shaped ops** 🚢: Non-root multi-stage images built from one context, Kubernetes probes and a Prometheus scrape on HTTP apps (including `asyncio_event_loop_lag_seconds`, so a blocked loop is a different signal from slow HTTP), Alembic out of band, a task-runner shape for jobs, and an Airflow DAG shape whose image `CMD` is the workload module.
 - **Supply-chain hygiene** 🔒: SHA-pinned Actions, weekly Dependabot for the `uv` lockfile and GitHub Actions, and a `uv audit` workflow on push, pull request, and a weekly schedule.
 
 ## Why this template
@@ -53,7 +53,7 @@ Python does not prescribe an architecture, and a monorepo multiplies whatever ar
 
 This template fixes both sides. Blueprints give every new app the same starting architecture, and shared packages give every app the same infrastructure, so the differences between two apps are the differences in their product code.
 
-The guiding constraint is the one the polyrepos established: nothing important is reachable through a module-level global. No global config object, no global logger, no import-time singletons. Every component declares what it needs in its `__init__`, and a **single composition root** per app (`LifecycleManager`) wires those dependencies together. That is what makes the code **testable without monkeypatching and without import-order surprises**.
+The guiding constraint is the one the polyrepos established: nothing important is reachable through a module-level global. No global config object, no global logger, no import-time singletons. Every component declares what it needs in its `__init__`, and a **composition root** (`LifecycleManager`) wires those dependencies together. HTTP, MCP, and task-runner apps have one composition root per process. An Airflow DAG app has one composition root per task. That is what makes the code **testable without monkeypatching and without import-order surprises**.
 
 ## Architecture
 
@@ -61,7 +61,7 @@ Every app is a **one-directional tree** below its composition root. Imports poin
 
 The polyrepos kept `clients/`, `logger/`, `middlewares/`, `prometheus/`, and `distribution/` inside the app. Here those are shared packages. The app keeps its protocol surface, its state, and its services, and imports the rest, which honors DRY and keeps that infrastructure reusable across apps.
 
-`lifecycle/` is the one package allowed to import every layer. `models/`, `config/`, and `metrics/` are cross-cutting: any layer may import them, and they import no layer. The shared packages sit below everything and import no app.
+`lifecycle/` is the one package allowed to import every layer. In HTTP and MCP apps, `models/`, `config/`, and `metrics/` are cross-cutting: any layer may import them, and they import no layer. A task runner has only `config/` as cross-cutting. An Airflow DAG app stacks `models/` and `config/` below `services/`. The shared packages sit below everything and import no app.
 
 ### FastAPI
 
@@ -132,7 +132,7 @@ A registrator calls a service; a service calls an injected client. Registration 
    Orchestration       task_runner/            which services run, in which order
    . . . . . . . . . . . . .|. . . . . . . . . . . . . . . . . . . .
                             v
-                       state/                  typed AppState; TaskRunner receives AppServices only
+                       state/                  typed AppState; TaskRunner receives AppServices and GithubSearchConfig
    . . . . . . . . . . . . .|. . . . . . . . . . . . . . . . . . . .
                             v
    Service layer       services/               business logic owned by this app
@@ -144,11 +144,42 @@ A registrator calls a service; a service calls an injected client. Registration 
        config/
 ```
 
-`TaskRunner` calls a service and receives `AppServices` only, so it cannot reach a client. The runner stays thin: data transformation, retries, or I/O there means a service is missing. The forbidden contract keeps every web framework out of `services` and `config`. A task runner has no server port.
+`TaskRunner` calls a service and receives `AppServices` and `GithubSearchConfig`, so it cannot reach a client. The runner stays thin: data transformation, retries, or I/O there means a service is missing. The forbidden contract keeps every web framework out of `services` and `config`. A task runner has no server port.
 
-### Benefits of a single composition root
+### Airflow DAG
 
-Python will import `A` while `B` is still half-initialized, so construction order becomes whoever got imported first instead of a decision the composition root made. Tests then cannot build one dependency without dragging in the other, which is how suites slide into monkeypatching and process-wide setup. One `LifecycleManager` starts resources in topological order and tears them down in reverse.
+```
+                         dags/                 declares tasks and edges; calls task factories only
+                            |
+   . . . . . . . . . . . . .|. . . . . . . . . . . . . . . . . . . .
+                            v
+                       lifecycle/              one composition root per task: builds, starts, tears down
+   . . . . . . . . . . . . .|. . . . . . . . . . . . . . . . . . . .
+                            v
+   Orchestration       task_runner/            which of this task's services run, in which order
+   . . . . . . . . . . . . .|. . . . . . . . . . . . . . . . . . . .
+                            v
+                       state/                  one file per task: clients, services, state
+   . . . . . . . . . . . . .|. . . . . . . . . . . . . . . . . . . .
+                            v
+   Service layer       services/               business logic owned by this app
+   . . . . . . . . . . . . .|. . . . . . . . . . . . . . . . . . . .
+                            v
+                       models/                 XCom and other records shared across tasks
+   . . . . . . . . . . . . .|. . . . . . . . . . . . . . . . . . . .
+                            v
+                       config/                 per-task configs and app-owned models
+   . . . . . . . . . . . . .|. . . . . . . . . . . . . . . . . . . .
+                            v
+   Shared packages     github_client  s3_client  duckdb_client
+                       shared_log_manager  shared_config  shared_distribution
+```
+
+Each task body is the factory and `run()`. A task that publishes a value returns that result. Aggregate passes the raw object into `run()`. A task runner calls a service. A service that talks to S3 or DuckDB calls an injected package client. `IssueCsvWriter` and `IssueWorkspace` write local files. The forbidden contract keeps Airflow out of every layer except `dags/`. An Airflow DAG app has no server port and no `main.py`.
+
+### Benefits of a composition root
+
+Python will import `A` while `B` is still half-initialized, so construction order becomes whoever got imported first instead of a decision the composition root made. Tests then cannot build one dependency without dragging in the other, which is how suites slide into monkeypatching and process-wide setup. One `LifecycleManager` starts resources in topological order and tears them down in reverse. An Airflow task factory builds that manager for one task.
 
 ### Avoiding hidden cyclic dependencies
 
@@ -160,8 +191,8 @@ Import Linter only sees **directory-sized** layers. Two modules in the same pack
 
 | Directory | Import | Owns |
 | --- | --- | --- |
-| `packages/config` | `shared_config` | Resource config models and loaders, plus the `/livez`, `/readyz`, and `/metrics` path constants. Each app composes its own `AppConfig` from the models. |
-| `packages/log_manager` | `shared_log_manager` | `LogManager`, `ProcessIdentity`, structured JSON logging, uvicorn and stdlib bridges, the shared pytest logger fixture. |
+| `packages/config` | `shared_config` | Resource config models and loaders, plus the `/livez`, `/readyz`, and `/metrics` path constants. HTTP, MCP, and task-runner apps compose `AppConfig` from the models. An Airflow task loader composes that task's config. |
+| `packages/log_manager` | `shared_log_manager` | `LogManager`, `ProcessIdentity`, structured JSON logging, uvicorn and stdlib bridges including `add_stdlib_log_handler`, the shared pytest logger fixture. |
 | `packages/middlewares` | `shared_middlewares` | Correlation id middleware, the unhandled-exception handler, request-id header constants. |
 | `packages/fastapi_middlewares` | `fastapi_middlewares` | FastAPI-only middleware such as secure headers. |
 | `packages/redis` | `shared_redis` | `RedisClient`. Key helpers prefix every key with the app name. |
@@ -169,11 +200,13 @@ Import Linter only sees **directory-sized** layers. Two modules in the same pack
 | `packages/prometheus` | `shared_prometheus` | `PrometheusManager` and `EventLoopLagMonitor`. It mounts `/metrics`, excludes the probe and scrape paths from default HTTP series, and samples `asyncio_event_loop_lag_seconds`. |
 | `packages/distribution` | `shared_distribution` | `installed_app_version` for the `app.version` log field. |
 | `packages/feature_flags_db` | `feature_flags_db` | The `feature_flags` table and its Alembic history. |
-| `packages/github_client` | `github_client` | `GithubClient` and `GithubAdapter` for the task-runner blueprint. Settings are `GithubClientConfig` in `shared_config`. |
+| `packages/github_client` | `github_client` | `GithubClient` and `GithubAdapter`. Connection settings are `GithubConnectionConfig`; search and issue settings are `GithubSearchConfig` and `GithubIssuesConfig` in `shared_config`. |
+| `packages/s3_client` | `s3_client` | `S3Client`. Connection settings are `ObjectStorageConfig` in `shared_config`. Bucket names stay with the caller. |
+| `packages/duckdb_client` | `duckdb_client` | `DuckDbClient`. In-memory DuckDB; the SQL stays with the caller. |
 
-The names follow three rules. `shared_*` is a library any app category can use. A package that imports one framework uses that framework's name (`fastapi_middlewares`). A logical database uses its key (`feature_flags_db`), and a client for one kind of app uses the client's name (`github_client`). Every package has its own README describing what belongs in it and what does not.
+The names follow three rules. `shared_*` is a library any app category can use. A package that imports one framework uses that framework's name (`fastapi_middlewares`). A logical database uses its key (`feature_flags_db`), and a client package keeps the client name even when more than one category uses it (`github_client`, `s3_client`, `duckdb_client`). Every package has its own README describing what belongs in it and what does not.
 
-A client for an external resource lives in `python/packages/`, even when only one app uses it. Postgres, Redis, and GitHub are the examples. Its settings model lives in `shared_config`. A service owned by one app, such as `FeatureFlagService` or `CsvReportWriter`, stays in that app. [`.cursor/skills/client-packages/SKILL.md`](.cursor/skills/client-packages/SKILL.md) is the rule and its examples.
+A client for an external resource lives in `python/packages/`, even when only one app uses it. Postgres, Redis, GitHub, and S3 are the examples. Its settings model lives in `shared_config`. DuckDB is in-process and has no settings model. A service owned by one app, such as `FeatureFlagService` or `CsvReportWriter`, stays in that app. [`.cursor/skills/client-packages/SKILL.md`](.cursor/skills/client-packages/SKILL.md) is the rule and its examples.
 
 ## Layout
 
@@ -182,7 +215,7 @@ A client for an external resource lives in `python/packages/`, even when only on
 ├── README.md
 ├── AGENTS.md                         index an agent reads first
 ├── LICENSE
-├── compose.yaml                      Redis and Postgres; HTTP and migrate services follow add_app.py
+├── compose.yaml                      Redis, Postgres, and MinIO; HTTP, profiled task-runner and Airflow services, and migrate services follow add_app.py
 ├── .env.example                      shared env file; copy to .env
 ├── .pre-commit-config.yaml           ruff, pyright, lint-imports
 ├── .cursor/
@@ -203,7 +236,8 @@ A client for an external resource lives in `python/packages/`, even when only on
     └── _templates/
         ├── fastapi/                  blueprint; import package app; not a workspace member
         ├── fastmcp/
-        └── task_runner/
+        ├── task_runner/
+        └── airflow_dag/
 ```
 
 Each blueprint keeps the import package `app`. The scaffold script renames it to the app name on install. A template change is applied by editing the blueprint, not the installed copy.
@@ -214,7 +248,7 @@ Each blueprint keeps the import package `app`. The scaffold script renames it to
 
 - Python 3.14 (pinned in `python/.python-version`; `uv` installs it)
 - [uv](https://docs.astral.sh/uv/)
-- [Docker Desktop](https://docs.docker.com/desktop/) (Compose v2) for the local stack and for HTTP app integration and e2e tests
+- [Docker Desktop](https://docs.docker.com/desktop/) (Compose v2) for the local stack, HTTP app integration and e2e tests, and Airflow integration and e2e tests
 
 ### Setup
 
@@ -241,9 +275,12 @@ Added fastmcp app 'shop_mcp' on port 8082.
 
 uv run --directory python python ../scaffold_scripts/add_app.py task_runner nightly_export
 Added task_runner app 'nightly_export'.
+
+uv run --directory python python ../scaffold_scripts/add_app.py airflow_dag github_issues
+Added airflow_dag app 'github_issues'.
 ```
 
-`orders_api` becomes distribution `orders-api` and import package `orders_api`. The command copies the blueprint into `python/apps/orders_api`, rewrites the import package and the import-linter contract, registers the app in `python/pyproject.toml` (workspace member, root dependency, ruff, pyright), writes the assigned `SERVER__PORT` into `python/apps/orders_api/.env.example`, and runs `uv lock` and `uv sync`. After lock and sync, add and rename re-sort the installed app's imports with `ruff check --fix --select I`. An HTTP app gets the next free port above `8080`, one above the highest of: active `SERVER__PORT` in installed app `.env.example` files, active `SERVER__PORT` in `compose.yaml`, and published `127.0.0.1:<port>:<port>` mappings in `compose.yaml`. Commented lines do not count. A task runner gets none.
+`orders_api` becomes distribution `orders-api` and import package `orders_api`. The command copies the blueprint into `python/apps/orders_api`, rewrites the import package and the import-linter contract, registers the app in `python/pyproject.toml` (workspace member, root dependency, ruff, pyright), writes the assigned `SERVER__PORT` into `python/apps/orders_api/.env.example`, and runs `uv lock` and `uv sync`. After lock and sync, add and rename re-sort the installed app's imports with `ruff check --fix --select I`. An HTTP app gets the next free port above `8080`, one above the highest of: active `SERVER__PORT` in installed app `.env.example` files, active `SERVER__PORT` in `compose.yaml`, and published `127.0.0.1:<port>:<port>` mappings in `compose.yaml`. Commented lines do not count. MinIO's published ports `9000` and `9001` do not reserve an HTTP app port. A task runner or an Airflow DAG app gets none.
 
 The command does not write `compose.yaml`. After it succeeds, add the app's service as [`.cursor/skills/scaffold-scripts/SKILL.md`](.cursor/skills/scaffold-scripts/SKILL.md) describes. That skill is what an AI agent follows when asked to add an app.
 
@@ -284,14 +321,14 @@ A database package also needs an Alembic tree, a `POSTGRES__<KEY>__DATABASE` lin
 
 ### One app
 
-From the repository root, with Redis and Postgres up:
+From the repository root, with Redis, Postgres, and MinIO up:
 
 ```bash
-docker compose up -d --wait redis postgres
+docker compose up -d --wait redis postgres minio
 uv run --directory python/apps/orders_api orders-api
 ```
 
-The console script is the distribution name. HTTP apps publish Kubernetes probes at `GET /livez` and `GET /readyz` and a Prometheus scrape at `GET /metrics`. A FastAPI app serves its docs at `/docs`; a FastMCP app serves MCP at `/mcp`. A task runner runs once and exits.
+The console script is the distribution name. HTTP apps publish Kubernetes probes at `GET /livez` and `GET /readyz` and a Prometheus scrape at `GET /metrics`. A FastAPI app serves its docs at `/docs`; a FastMCP app serves MCP at `/mcp`. A task runner runs once and exits. An Airflow DAG app has no console script; Airflow's executor runs the workload module.
 
 ### Everything
 
@@ -299,7 +336,7 @@ The console script is the distribution name. HTTP apps publish Kubernetes probes
 docker compose up --build
 ```
 
-Compose starts Redis, Postgres, one migrate service per logical database, and every HTTP app you have added. Containers get `REDIS__HOST=redis` and `POSTGRES__HOST=postgres`; host processes keep `127.0.0.1` from `.env`. Hosts are `127.0.0.1`, not `localhost`, so Windows does not stall on IPv6 while Docker Desktop publishes IPv4 only.
+Compose starts Redis, Postgres, MinIO, one migrate service per logical database, and every HTTP app you have added. Containers get `REDIS__HOST=redis`, `POSTGRES__HOST=postgres`, and `OBJECT_STORAGE__ENDPOINT_URL=http://minio:9000`; host processes keep `127.0.0.1` from `.env`. Hosts are `127.0.0.1`, not `localhost`, so Windows does not stall on IPv6 while Docker Desktop publishes IPv4 only.
 
 A task runner is not part of `docker compose up`. Its service carries a Compose profile, and you run it on its own:
 
@@ -307,7 +344,9 @@ A task runner is not part of `docker compose up`. Its service carries a Compose 
 docker compose --profile nightly-export run --build --rm nightly-export
 ```
 
-Stop the stack with `docker compose down`. Add `-v` to wipe the Postgres volume.
+An Airflow DAG app is also profiled. Airflow's executor supplies the workload payload. A bare run of the image exits 2.
+
+Stop the stack with `docker compose down`. Add `-v` to wipe the Postgres and MinIO volumes.
 
 ## Configuration
 
@@ -320,11 +359,11 @@ Precedence, highest first:
 3. Root `.env`
 4. Code defaults
 
-Put a value in the root file only if it describes the local stack or a default every process may inherit: `ENV`, `REDIS__*`, the Postgres server, `PROMETHEUS__SHOULD_GZIP`, and optional `LOGGER__*` defaults. App-specific settings have no app-name prefix: `SERVER__PORT`, `LOGGER__MIN_LOG_LEVEL`, `MCP__PATH`, `GITHUB__TOKEN`. `PORT` has no default, so two apps cannot both bind `8080` by accident. An exported `SERVER__PORT` overrides every process started from that shell.
+Put a value in the root file only if it describes the local stack or a default every process may inherit: `ENV`, `REDIS__*`, the Postgres server, `OBJECT_STORAGE__*` connection fields, `PROMETHEUS__SHOULD_GZIP`, and optional `LOGGER__*` defaults. App-specific settings have no app-name prefix: `SERVER__PORT`, `LOGGER__MIN_LOG_LEVEL`, `MCP__PATH`, `GITHUB__TOKEN`, `OBJECT_STORAGE__RAW_BUCKET`. `PORT` has no default, so two apps cannot both bind `8080` by accident. An exported `SERVER__PORT` overrides every process started from that shell.
 
 Postgres server fields stay in the root file. The feature-flags database name is documented on the FastAPI app as `POSTGRES__FEATURE_FLAGS__DATABASE`. The root file keeps the same key as the Alembic and Compose fallback. `create_postgres_config("feature_flags")` reads that inventory key. Two apps that pass the same key share the database. A bare `POSTGRES__DATABASE` is rejected.
 
-Each app composes a plain `AppConfig` from the `shared_config` loaders and calls the production validators it needs. Validation is strict and fails at startup: `debug` logging and `POSTGRES__SSL_MODE=disable` are rejected when `ENV=prod`. [`python/packages/config/README.md`](python/packages/config/README.md) lists every loader.
+HTTP, MCP, and task-runner apps compose a plain `AppConfig` from the `shared_config` loaders and call the production validators they need. An Airflow task loader composes that task's config and calls `validate_logger_for_environment`. Validation is strict and fails at startup: `debug` logging is rejected when `ENV=prod`. Only FastAPI calls `validate_postgres_for_environment`, which rejects `POSTGRES__SSL_MODE=disable` when `ENV=prod`. [`python/packages/config/README.md`](python/packages/config/README.md) lists every loader.
 
 ## Logging
 
@@ -335,11 +374,11 @@ Every record is one JSON object, including uvicorn lines, so the same keys can b
 ```
 
 - `context` is the component: the `get_child_logger` name, a route name, or a bridge such as `uvicorn`.
-- `env`, `instance`, and `app.version` are stamped from `ProcessIdentity`. Current blueprints also stamp `app`. Call sites never pass those keys. A later category may stamp different extra fields.
+- `env`, `instance`, and `app.version` are stamped from `ProcessIdentity`. FastAPI, FastMCP, and task-runner blueprints also stamp `app`. An Airflow DAG app stamps `dag_id` and `airflow_task`. Call sites never pass those keys. A later category may stamp different extra fields.
 - `correlation_id` is bound by the shared middleware on HTTP apps, so the route, the service, and the client share it.
 - `msg` is a short lowercase dotted event. Variable data goes in keyword fields.
 
-Uncaught `asyncio` and `sys.excepthook` paths, and uvicorn's loggers, are rewritten onto those children. A task runner also bridges the root stdlib logger so third-party SDK warnings land in the same stream.
+Uncaught `asyncio` and `sys.excepthook` paths, and uvicorn's loggers, are rewritten onto those children. A task runner also bridges the root stdlib logger so third-party SDK warnings land in the same stream. An Airflow task calls `add_stdlib_log_handler`, which appends that handler and leaves Airflow's own handlers in place.
 
 ## Schema migrations
 
@@ -360,7 +399,7 @@ cd python
 docker build -f apps/orders_api/Dockerfile .
 ```
 
-The image is multi-stage and non-root, installs the one app with `uv sync --frozen --package <distribution> --no-dev --no-editable`, and sets `MONOREPO_ROOT=/app`. `python/.dockerignore` keeps the virtualenv, caches, tests, blueprints, and nested `.env` files out of the context. `.env.example` may still be copied; discovery reads `.env`, not the example. The default command starts the app; a migrate service overrides it with the Alembic command. There is no deploy workflow: where an image goes is a product decision.
+The image is multi-stage and non-root, installs the one app with `uv sync --frozen --package <distribution> --no-dev --no-editable`, and sets `MONOREPO_ROOT=/app`. `python/.dockerignore` keeps the virtualenv, caches, tests, blueprints, and nested `.env` files out of the context. `.env.example` may still be copied; discovery reads `.env`, not the example. The default command starts the app; a migrate service overrides it with the Alembic command. An Airflow DAG image `CMD` is the workload module, not the distribution name. There is no deploy workflow: where an image goes is a product decision.
 
 ## Testing
 
@@ -377,7 +416,7 @@ uv run --directory python/apps/orders_api pytest
 uv run --directory python/apps/orders_api pytest tests/unit
 ```
 
-An app has `tests/unit`, and `tests/integration` and `tests/e2e` when the blueprint ships them. Unit tests are in-process with injected doubles. HTTP app integration and e2e tests start Redis and Postgres through Testcontainers, so Docker must be running. The task-runner blueprint's end-to-end test calls the real GitHub API and needs a network, not Docker. A skipped suite is not a pass. `monkeypatch` and `unittest.mock.patch` are forbidden; inject the dependency.
+An app has `tests/unit`, and `tests/integration` and `tests/e2e` when the blueprint ships them. Unit tests are in-process with injected doubles. FastAPI integration and e2e tests start Redis and Postgres through Testcontainers. FastMCP integration and e2e tests start Redis only. Docker must be running for those suites. The task-runner blueprint's end-to-end test calls the real GitHub API and needs a network, not Docker. Airflow integration starts MinIO through Testcontainers. Airflow e2e runs `DAG.test()` against live GitHub and MinIO, and skips on native Windows because `DAG.test()` loads Airflow's DAG-bundle module, which imports `fcntl`. A skipped suite is not a pass. `monkeypatch` and `unittest.mock.patch` are forbidden; inject the dependency.
 
 ## Linting and type checking
 
@@ -416,7 +455,7 @@ Every workflow discovers apps by directory. Adding or deleting an app needs no C
 
 Rules are split so each is written once. Most [`.cursor/rules/`](.cursor/rules) apply to every Python file. `lockfile` and `commits` apply to the repo:
 
-- `invariants` zero global state; only `lifecycle` and `main` construct the graph
+- `invariants` zero global state; only `lifecycle`, `main`, and Airflow task factories construct the graph
 - `logging` loggers are injected; the composition root is the only place that builds them
 - `config` config fields match env names; durations are ints with a unit suffix
 - `tests` test layout, nearest fixtures, and the ban on monkeypatching
@@ -428,18 +467,18 @@ Rules are split so each is written once. Most [`.cursor/rules/`](.cursor/rules) 
 - `lockfile` a version or dependency bump under `python/` is unfinished until `uv.lock` matches every workspace member
 - `commits` titles use a prefix, stay within 75 characters, and name one change
 
-Each blueprint's `.cursor/rules/` holds only what that category does differently: its architecture layers, where a route or a primitive gets its logger, how its tests reach a real store. `add_app.py` copies that directory into the new app.
+Each blueprint's `.cursor/rules/` holds only what that category does differently: its architecture layers, where a route, a primitive, a task runner, or an Airflow task gets its logger, how its tests reach a real store. `add_app.py` copies that directory into the new app.
 
 Skills are the procedures an agent follows:
 
 - [`scaffold-scripts`](.cursor/skills/scaffold-scripts/SKILL.md) add, rename, delete apps and packages, and the Compose edits that follow
 - [`alembic`](.cursor/skills/alembic/SKILL.md) a logical database, its Alembic history, and its migrate service
 - [`client-packages`](.cursor/skills/client-packages/SKILL.md) whether a client or service belongs in `python/packages/` or stays in one app
-- [`add-app-category`](.cursor/skills/add-app-category/SKILL.md) a fourth blueprint and the script edits that teach `add_app.py` about it
+- [`add-app-category`](.cursor/skills/add-app-category/SKILL.md) another blueprint and the script edits that teach `add_app.py` about it
 
 ## Adding an app category
 
-The three blueprints are a starting set, not a boundary. A worker that drains a queue, a gRPC server, or a CLI is a new directory under `python/_templates/` plus a handful of named edits in `scaffold_scripts/`. CI discovers blueprints and apps by directory, so no workflow changes. [`.cursor/skills/add-app-category/SKILL.md`](.cursor/skills/add-app-category/SKILL.md) is the procedure.
+The four blueprints are a starting set, not a boundary. A worker that drains a queue, a gRPC server, or a CLI is a new directory under `python/_templates/` plus a handful of named edits in `scaffold_scripts/`. CI discovers blueprints and apps by directory, so no workflow changes. [`.cursor/skills/add-app-category/SKILL.md`](.cursor/skills/add-app-category/SKILL.md) is the procedure.
 
 ## Not shipped
 

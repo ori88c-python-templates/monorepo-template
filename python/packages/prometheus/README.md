@@ -20,7 +20,7 @@ Scrape setup for any Starlette app, including FastAPI and FastMCP. Probe route f
 - The probe route handlers. Each app registers `/livez` and `/readyz`.
 - The path constants. `LIVEZ_ENDPOINT`, `READYZ_ENDPOINT`, and `METRICS_ENDPOINT` are `shared_config`.
 - Product counters that a service increments. Those stay next to the service, in the app.
-- A FastAPI-only dependency beyond what `prometheus-fastapi-instrumentator` already requires. Both templates already use that library.
+- A FastAPI-only dependency beyond what `prometheus-fastapi-instrumentator` already requires. The FastAPI and FastMCP blueprints already use that library. A task runner and an Airflow DAG app do not mount `/metrics`.
 
 ## Exports
 
